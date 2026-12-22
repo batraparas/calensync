@@ -12,8 +12,11 @@ import io.calensync.domain.port.CalendarCachePort;
 import io.calensync.domain.port.CalendarRevisionRepository;
 import io.calensync.domain.port.EventPublisherPort;
 import io.calensync.infrastructure.cache.CaffeineCalendarCacheAdapter;
+import io.calensync.infrastructure.cache.RedisCalendarCacheAdapter;
+import io.calensync.infrastructure.cache.TieredCalendarCacheAdapter;
 import io.calensync.infrastructure.events.LoggingEventPublisherAdapter;
 import io.calensync.infrastructure.persistence.InMemoryCalendarRevisionRepository;
+import io.calensync.infrastructure.persistence.JdbcCalendarRevisionRepository;
 import io.calensync.mcp.CalenSyncMcpTools;
 import io.calensync.mcp.PrincipalTenantSupplier;
 import io.calensync.readapi.RateLimitFilter;
@@ -21,9 +24,14 @@ import io.calensync.readapi.TenantHeaderResolver;
 import io.calensync.readapi.TenantRateLimiter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
+import org.springframework.context.annotation.Profile;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.DayOfWeek;
 import java.time.Duration;
@@ -43,16 +51,42 @@ public class CalenSyncWiringConfig {
     }
 
     @Bean
-    public CalendarRevisionRepository calendarRevisionRepository() {
+    @Profile("!docker")
+    public CalendarRevisionRepository inMemoryCalendarRevisionRepository() {
         return new InMemoryCalendarRevisionRepository();
     }
 
     @Bean
-    public CaffeineCalendarCacheAdapter calendarCacheAdapter(
+    @Profile("docker")
+    public CalendarRevisionRepository jdbcCalendarRevisionRepository(JdbcTemplate jdbcTemplate) {
+        return new JdbcCalendarRevisionRepository(jdbcTemplate);
+    }
+
+    @Bean
+    public CaffeineCalendarCacheAdapter l1CaffeineCacheAdapter(
             @Value("${calensync.cache.l1.max-size:10000}") long maxSize,
             @Value("${calensync.cache.l1.ttl-seconds:300}") long ttlSeconds
     ) {
         return new CaffeineCalendarCacheAdapter(maxSize, Duration.ofSeconds(ttlSeconds));
+    }
+
+    @Bean
+    @Primary
+    @Profile("!docker")
+    public CalendarCachePort standaloneCachePort(CaffeineCalendarCacheAdapter l1) {
+        return l1;
+    }
+
+    @Bean
+    @Primary
+    @Profile("docker")
+    public TieredCalendarCacheAdapter tieredCacheAdapter(
+            CaffeineCalendarCacheAdapter l1,
+            StringRedisTemplate redisTemplate,
+            @Value("${calensync.cache.l2.ttl-seconds:1800}") long l2TtlSeconds
+    ) {
+        RedisCalendarCacheAdapter l2 = new RedisCalendarCacheAdapter(redisTemplate, Duration.ofSeconds(l2TtlSeconds));
+        return new TieredCalendarCacheAdapter(l1, l2);
     }
 
     @Bean
