@@ -1,0 +1,76 @@
+pack: banking-clearing
+description: Sample banking clearing calendars and corridors (TARGET2/EUR, RBI/INR, FEDWIRE/USD)
+version: "2026.1"
+calendars:
+  - key: TARGET2-EUR
+    zoneId: Europe/Berlin
+    standardCutOff: "17:00"
+    defaultHalfDayCutOff: "13:00"
+    weekendDays: [SATURDAY, SUNDAY]
+    specialDays:
+      - date: "2026-01-01"
+        name: "New Year's Day"
+        type: HOLIDAY
+      - date: "2026-04-03"
+        name: "Good Friday"
+        type: HOLIDAY
+      - date: "2026-04-06"
+        name: "Easter Monday"
+        type: HOLIDAY
+      - date: "2026-05-01"
+        name: "Labour Day"
+        type: HOLIDAY
+      - date: "2026-12-24"
+        name: "Christmas Eve"
+        type: HALF_DAY
+        earlyCutOff: "12:00"
+      - date: "2026-12-25"
+        name: "Christmas Day"
+        type: HOLIDAY
+      - date: "2026-12-26"
+        name: "Second Day of Christmas"
+        type: HOLIDAY
+  - key: RBI-INR
+    zoneId: Asia/Kolkata
+    standardCutOff: "16:30"
+    weekendDays: [SATURDAY, SUNDAY]
+    specialDays:
+      - date: "2026-01-26"
+        name: "Republic Day"
+        type: HOLIDAY
+      - date: "2026-08-15"
+        name: "Independence Day"
+        type: HOLIDAY
+      - date: "2026-10-02"
+        name: "Mahatma Gandhi Jayanti"
+        type: HOLIDAY
+  - key: FEDWIRE-USD
+    zoneId: America/New_York
+    standardCutOff: "18:00"
+    weekendDays: [SATURDAY, SUNDAY]
+    specialDays:
+      - date: "2026-01-01"
+        name: "New Year's Day"
+        type: HOLIDAY
+      - date: "2026-07-04"
+        name: "Independence Day"
+        type: HOLIDAY
+      - date: "2026-11-26"
+        name: "Thanksgiving Day"
+        type: HOLIDAY
+      - date: "2026-12-25"
+        name: "Christmas Day"
+        type: HOLIDAY
+corridors:
+  - code: EUR-INR
+    source: TARGET2-EUR
+    target: RBI-INR
+    settlementDays: 1
+    zoneId: Europe/Berlin
+    cutOff: "15:00"
+  - code: EUR-USD
+    source: TARGET2-EUR
+    target: FEDWIRE-USD
+    settlementDays: 1
+    zoneId: Europe/Berlin
+    cutOff: "16:00"

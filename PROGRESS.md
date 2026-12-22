@@ -17,13 +17,13 @@
 
 ## Completed Milestones
 - [x] **Step 0** — Public repo created (`batraparas/calensync`), Maven multi-module hexagonal scaffold pushed to `main` (`288440b`).
-- [x] **PR #1 (`feat/phase1-domain-core`)** — Pure Java 21 hexagonal domain core (`CalendarEngine`, immutable records, `VersionedCacheKey`, ports), JUnit 5 tests (10/10 passing), Maven Wrapper (`mvnw`/`mvnw.cmd`).
+- [x] **PR #1 (`feat/phase1-domain-core`)** — Merged to `main` (`e50843b`): pure Java 21 domain core (`CalendarEngine`, immutable records, `VersionedCacheKey`, ports), 10/10 JUnit 5 tests, Maven Wrapper.
+- [x] **PR #2 (`feat/phase1-app-cache-rest-mcp`)** — `CalendarQueryService` (single-flight + versioned cache-aside), Caffeine L1 cache adapter, Flyway `V1__initial_schema.sql`, starter packs (`banking-clearing.yaml`, `enterprise-sla.yaml`), REST API (`ETag`/304 + RFC 7807 `ProblemDetail`), principal-aware `CalenSyncMcpTools`, ArchUnit hexagonal tests (2/2), MockMvc integration tests (4/4). Total: **16/16 tests passing**.
 
 ## Active Work
-- [/] Opening & merging **PR #1 (`feat/phase1-domain-core`)**.
+- [/] Opening & merging **PR #2 (`feat/phase1-app-cache-rest-mcp`)**.
 
 ## Upcoming Milestones
-- [ ] **PR #2 (`feat/phase1-app-cache-rest-mcp`)** — Application use cases, YAML starter packs (`banking-clearing.yaml`, `enterprise-sla.yaml`), Flyway migrations + Postgres adapter, Caffeine L1 cache, REST API (`ETag`, `ProblemDetail`), Spring AI-compatible MCP tool service (`getEarliestValueDate`, `checkCorridorCutOff`, `explainHolidayDiff`), automated tests.
-- [ ] **PR #3 (`feat/phase2-resilience-archunit-ci`)** — Redis L2 cache, single-flight protection, `SourceConnector` SPI, delta-sync (ETag/SHA-256), ShedLock, Resilience4j, Transactional Outbox, DLQ, WireMock chaos tests, ArchUnit tests, GitHub Actions CI.
+- [ ] **PR #3 (`feat/phase2-resilience-archunit-ci`)** — `SourceConnector` SPI, delta-sync (ETag/SHA-256), Redis L2 cache adapter interface, Resilience4j, Transactional Outbox, DLQ, WireMock chaos tests, GitHub Actions CI workflow.
 - [ ] **PR #4 (`feat/phase3-security-observability-k8s`)** — OAuth2/JWT tenant isolation, HMAC webhook verification, Bucket4j rate limiting, OpenTelemetry/Micrometer, Grafana dashboard JSON, Helm/Kustomize manifests, ADRs (`docs/adr/`), bounded AI drift summarizer.
 - [ ] **Final Verification** — Full end-to-end test suite across all modules + README benchmark summary.
