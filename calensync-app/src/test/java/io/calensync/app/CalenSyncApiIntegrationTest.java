@@ -53,7 +53,8 @@ class CalenSyncApiIntegrationTest {
         mockMvc.perform(get("/api/v1/calendars/TARGET2-EUR/days/2026-12-25")
                         .header(HttpHeaders.IF_NONE_MATCH, "\"target2-2026-v1\""))
                 .andExpect(status().isNotModified())
-                .andExpect(header().string(HttpHeaders.ETAG, "\"target2-2026-v1\""));
+                .andExpect(header().string(HttpHeaders.ETAG, "\"target2-2026-v1\""))
+                .andExpect(header().exists("X-Correlation-Id"));
     }
 
     @Test

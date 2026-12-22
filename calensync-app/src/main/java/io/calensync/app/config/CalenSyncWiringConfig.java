@@ -16,6 +16,11 @@ import io.calensync.infrastructure.events.LoggingEventPublisherAdapter;
 import io.calensync.infrastructure.persistence.InMemoryCalendarRevisionRepository;
 import io.calensync.mcp.CalenSyncMcpTools;
 import io.calensync.mcp.PrincipalTenantSupplier;
+import io.calensync.readapi.RateLimitFilter;
+import io.calensync.readapi.TenantHeaderResolver;
+import io.calensync.readapi.TenantRateLimiter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -79,6 +84,36 @@ public class CalenSyncWiringConfig {
             PrincipalTenantSupplier tenantSupplier
     ) {
         return new CalenSyncMcpTools(queryService, tenantSupplier);
+    }
+
+    @Bean
+    public TenantRateLimiter tenantRateLimiter(
+            @Value("${calensync.rate-limit.capacity:100}") long capacity,
+            @Value("${calensync.rate-limit.refill-seconds:60}") long refillSeconds
+    ) {
+        return new TenantRateLimiter(capacity, Duration.ofSeconds(refillSeconds));
+    }
+
+    @Bean
+    public RateLimitFilter rateLimitFilter(
+            TenantRateLimiter rateLimiter,
+            TenantHeaderResolver tenantResolver
+    ) {
+        return new RateLimitFilter(rateLimiter, tenantResolver);
+    }
+
+    @Bean
+    public Gauge l1CacheHitGauge(MeterRegistry registry, CaffeineCalendarCacheAdapter cache) {
+        return Gauge.builder("calensync.cache.l1.hits", cache, c -> c.stats().hitCount())
+                .description("Total Caffeine L1 cache hits")
+                .register(registry);
+    }
+
+    @Bean
+    public Gauge l1CacheMissGauge(MeterRegistry registry, CaffeineCalendarCacheAdapter cache) {
+        return Gauge.builder("calensync.cache.l1.misses", cache, c -> c.stats().missCount())
+                .description("Total Caffeine L1 cache misses")
+                .register(registry);
     }
 
     private void seedDefaultStarterPack(CalendarQueryService service) {
