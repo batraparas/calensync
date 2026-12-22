@@ -22,3 +22,6 @@ calensync:
     l1:
       max-size: 10000
       ttl-seconds: 300
+  rate-limit:
+    capacity: 100
+    refill-seconds: 60
