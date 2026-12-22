@@ -1,0 +1,57 @@
+{
+  "title": "CalenSync Overview",
+  "uid": "calensync-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "tags": ["calensync", "caching", "mcp"],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Read API Latency (p95 / p99)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{uri=~\"/api/v1/.*\"}[5m])) by (le))", "legendFormat": "p95" },
+        { "expr": "histogram_quantile(0.99, sum(rate(http_server_requests_seconds_bucket{uri=~\"/api/v1/.*\"}[5m])) by (le))", "legendFormat": "p99" }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Cache Hit Rate (L1 Caffeine vs L2 Redis)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        { "expr": "rate(calensync_cache_l1_hits_total[5m])", "legendFormat": "L1 Hits/s" },
+        { "expr": "rate(calensync_cache_l2_hits_total[5m])", "legendFormat": "L2 Hits/s" },
+        { "expr": "rate(calensync_cache_misses_total[5m])", "legendFormat": "Misses/s" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Delta Ingestion Skip Ratio",
+      "type": "gauge",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 8 },
+      "targets": [
+        { "expr": "calensync_ingestion_delta_skip_ratio", "legendFormat": "Skip Ratio" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "MCP Tool Invocations / min",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 8 },
+      "targets": [
+        { "expr": "sum(increase(calensync_mcp_tool_calls_total[1m]))", "legendFormat": "Calls/min" }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "DLQ Events (Last 1h)",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 8 },
+      "targets": [
+        { "expr": "increase(calensync_ingestion_dlq_total[1h])", "legendFormat": "DLQ" }
+      ]
+    }
+  ]
+}
