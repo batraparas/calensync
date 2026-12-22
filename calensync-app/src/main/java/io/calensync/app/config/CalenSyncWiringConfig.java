@@ -1,0 +1,121 @@
+package io.calensync.app.config;
+
+import io.calensync.application.CalendarQueryService;
+import io.calensync.domain.engine.CalendarEngine;
+import io.calensync.domain.model.CalendarRevision;
+import io.calensync.domain.model.CutOffRule;
+import io.calensync.domain.model.DatasetKey;
+import io.calensync.domain.model.HolidayEntry;
+import io.calensync.domain.model.TenantId;
+import io.calensync.domain.model.VersionHash;
+import io.calensync.domain.port.CalendarCachePort;
+import io.calensync.domain.port.CalendarRevisionRepository;
+import io.calensync.domain.port.EventPublisherPort;
+import io.calensync.infrastructure.cache.CaffeineCalendarCacheAdapter;
+import io.calensync.infrastructure.events.LoggingEventPublisherAdapter;
+import io.calensync.infrastructure.persistence.InMemoryCalendarRevisionRepository;
+import io.calensync.mcp.CalenSyncMcpTools;
+import io.calensync.mcp.PrincipalTenantSupplier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import java.time.DayOfWeek;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.Map;
+import java.util.Set;
+
+@Configuration
+public class CalenSyncWiringConfig {
+
+    @Bean
+    public CalendarEngine calendarEngine() {
+        return new CalendarEngine();
+    }
+
+    @Bean
+    public CalendarRevisionRepository calendarRevisionRepository() {
+        return new InMemoryCalendarRevisionRepository();
+    }
+
+    @Bean
+    public CaffeineCalendarCacheAdapter calendarCacheAdapter(
+            @Value("${calensync.cache.l1.max-size:10000}") long maxSize,
+            @Value("${calensync.cache.l1.ttl-seconds:300}") long ttlSeconds
+    ) {
+        return new CaffeineCalendarCacheAdapter(maxSize, Duration.ofSeconds(ttlSeconds));
+    }
+
+    @Bean
+    public EventPublisherPort eventPublisherPort() {
+        return new LoggingEventPublisherAdapter();
+    }
+
+    @Bean
+    public CalendarQueryService calendarQueryService(
+            CalendarEngine engine,
+            CalendarRevisionRepository repository,
+            CalendarCachePort cache,
+            EventPublisherPort eventPublisher
+    ) {
+        CalendarQueryService service = new CalendarQueryService(engine, repository, cache, eventPublisher);
+        seedDefaultStarterPack(service);
+        return service;
+    }
+
+    @Bean
+    public PrincipalTenantSupplier principalTenantSupplier() {
+        // Default dev principal; Phase 3 extracts strictly from OAuth2 JWT SecurityContext.
+        return () -> TenantId.of("default");
+    }
+
+    @Bean
+    public CalenSyncMcpTools calenSyncMcpTools(
+            CalendarQueryService queryService,
+            PrincipalTenantSupplier tenantSupplier
+    ) {
+        return new CalenSyncMcpTools(queryService, tenantSupplier);
+    }
+
+    private void seedDefaultStarterPack(CalendarQueryService service) {
+        TenantId defaultTenant = TenantId.of("default");
+        Set<DayOfWeek> satSun = Set.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY);
+        Instant start = Instant.parse("2026-01-01T00:00:00Z");
+
+        service.registerRevision(new CalendarRevision(
+                defaultTenant,
+                DatasetKey.of("TARGET2-EUR"),
+                VersionHash.of("2026-v1"),
+                start,
+                null,
+                satSun,
+                new CutOffRule(ZoneId.of("Europe/Berlin"), LocalTime.of(17, 0), LocalTime.of(13, 0)),
+                Map.of(
+                        LocalDate.of(2026, 1, 1), HolidayEntry.holiday(LocalDate.of(2026, 1, 1), "New Year's Day"),
+                        LocalDate.of(2026, 12, 24), HolidayEntry.halfDay(LocalDate.of(2026, 12, 24), "Christmas Eve", LocalTime.of(12, 0)),
+                        LocalDate.of(2026, 12, 25), HolidayEntry.holiday(LocalDate.of(2026, 12, 25), "Christmas Day")
+                ),
+                "\"target2-2026-v1\""
+        ));
+
+        service.registerRevision(new CalendarRevision(
+                defaultTenant,
+                DatasetKey.of("RBI-INR"),
+                VersionHash.of("2026-v1"),
+                start,
+                null,
+                satSun,
+                CutOffRule.of(ZoneId.of("Asia/Kolkata"), LocalTime.of(16, 30)),
+                Map.of(
+                        LocalDate.of(2026, 1, 26), HolidayEntry.holiday(LocalDate.of(2026, 1, 26), "Republic Day"),
+                        LocalDate.of(2026, 8, 15), HolidayEntry.holiday(LocalDate.of(2026, 8, 15), "Independence Day"),
+                        LocalDate.of(2026, 10, 2), HolidayEntry.holiday(LocalDate.of(2026, 10, 2), "Mahatma Gandhi Jayanti")
+                ),
+                "\"rbi-2026-v1\""
+        ));
+    }
+}
