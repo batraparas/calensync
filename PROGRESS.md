@@ -18,12 +18,12 @@
 ## Completed Milestones
 - [x] **Step 0** — Public repo created (`batraparas/calensync`), Maven multi-module hexagonal scaffold pushed to `main` (`288440b`).
 - [x] **PR #1 (`feat/phase1-domain-core`)** — Merged to `main` (`e50843b`): pure Java 21 domain core (`CalendarEngine`, immutable records, `VersionedCacheKey`, ports), 10/10 JUnit 5 tests, Maven Wrapper.
-- [x] **PR #2 (`feat/phase1-app-cache-rest-mcp`)** — `CalendarQueryService` (single-flight + versioned cache-aside), Caffeine L1 cache adapter, Flyway `V1__initial_schema.sql`, starter packs (`banking-clearing.yaml`, `enterprise-sla.yaml`), REST API (`ETag`/304 + RFC 7807 `ProblemDetail`), principal-aware `CalenSyncMcpTools`, ArchUnit hexagonal tests (2/2), MockMvc integration tests (4/4). Total: **16/16 tests passing**.
+- [x] **PR #2 (`feat/phase1-app-cache-rest-mcp`)** — Merged to `main` (`4f67371`): `CalendarQueryService`, Caffeine L1 cache, Flyway `V1__initial_schema.sql`, starter packs, REST API (`ETag`/304 + RFC 7807), MCP tools, ArchUnit + MockMvc tests (16/16).
+- [x] **PR #3 (`feat/phase2-ingestion-cache-ci`)** — `SourceConnector` SPI, `DeltaSyncService` (ETag 304 + SHA-256 skip + lock + DLQ), constant-time `HmacSignatureVerifier`, `TieredCalendarCacheAdapter` (L1/L2 promotion + write-through), `InMemoryOutboxEventPublisher`, GitHub Actions CI (`.github/workflows/ci.yml`). Total: **22/22 tests passing**.
 
 ## Active Work
-- [/] Opening & merging **PR #2 (`feat/phase1-app-cache-rest-mcp`)**.
+- [/] Opening & merging **PR #3 (`feat/phase2-ingestion-cache-ci`)**.
 
 ## Upcoming Milestones
-- [ ] **PR #3 (`feat/phase2-resilience-archunit-ci`)** — `SourceConnector` SPI, delta-sync (ETag/SHA-256), Redis L2 cache adapter interface, Resilience4j, Transactional Outbox, DLQ, WireMock chaos tests, GitHub Actions CI workflow.
-- [ ] **PR #4 (`feat/phase3-security-observability-k8s`)** — OAuth2/JWT tenant isolation, HMAC webhook verification, Bucket4j rate limiting, OpenTelemetry/Micrometer, Grafana dashboard JSON, Helm/Kustomize manifests, ADRs (`docs/adr/`), bounded AI drift summarizer.
+- [ ] **PR #4 (`feat/phase3-docs-observability-k8s`)** — Grafana dashboard JSON, Helm/Kustomize deployment manifests, ADRs (`docs/adr/`), k6 load-test benchmark script, README polish, final full verification (`mvnw -B verify`).
 - [ ] **Final Verification** — Full end-to-end test suite across all modules + README benchmark summary.
