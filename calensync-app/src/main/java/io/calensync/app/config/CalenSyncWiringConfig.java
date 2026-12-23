@@ -25,6 +25,8 @@ import io.calensync.ingestion.InMemoryIngestionLock;
 import io.calensync.ingestion.IngestionLockPort;
 import io.calensync.mcp.CalenSyncMcpTools;
 import io.calensync.mcp.PrincipalTenantSupplier;
+import org.springframework.ai.tool.ToolCallbackProvider;
+import org.springframework.ai.tool.method.MethodToolCallbackProvider;
 import io.calensync.readapi.AdminAuthFilter;
 import io.calensync.readapi.RateLimitFilter;
 import io.calensync.readapi.TenantHeaderResolver;
@@ -125,6 +127,13 @@ public class CalenSyncWiringConfig {
             PrincipalTenantSupplier tenantSupplier
     ) {
         return new CalenSyncMcpTools(queryService, tenantSupplier);
+    }
+
+    @Bean
+    public ToolCallbackProvider calenSyncToolCallbackProvider(CalenSyncMcpTools tools) {
+        return MethodToolCallbackProvider.builder()
+                .toolObjects(tools)
+                .build();
     }
 
     @Bean
