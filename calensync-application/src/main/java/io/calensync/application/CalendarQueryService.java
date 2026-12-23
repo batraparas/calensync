@@ -21,6 +21,7 @@ import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Primary application use-case service coordinating the pure domain engine,
@@ -35,7 +36,7 @@ public class CalendarQueryService {
     private final CalendarRevisionRepository repository;
     private final CalendarCachePort cache;
     private final EventPublisherPort eventPublisher;
-    private final ConcurrentHashMap<String, Object> inFlightLocks = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, ReentrantLock> inFlightLocks = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<SeriesKey, CalendarRevision> activeRevisionCache = new ConcurrentHashMap<>();
 
     public CalendarQueryService(
@@ -86,19 +87,21 @@ public class CalendarQueryService {
             return cached.get();
         }
 
-        // Single-flight stampede protection per versioned key.
+        // Single-flight stampede protection per versioned key using ReentrantLock (no Java 21 VT pinning).
         String keyStr = key.asString();
-        Object lock = inFlightLocks.computeIfAbsent(keyStr, k -> new Object());
+        ReentrantLock lock = inFlightLocks.computeIfAbsent(keyStr, k -> new ReentrantLock());
+        lock.lock();
         try {
-            synchronized (lock) {
-                return cache.get(key).orElseGet(() -> {
-                    BusinessDayWindow computed = engine.materializeDay(revision, date);
-                    cache.put(key, computed);
-                    return computed;
-                });
-            }
+            return cache.get(key).orElseGet(() -> {
+                BusinessDayWindow computed = engine.materializeDay(revision, date);
+                cache.put(key, computed);
+                return computed;
+            });
         } finally {
-            inFlightLocks.remove(keyStr, lock);
+            lock.unlock();
+            if (!lock.hasQueuedThreads()) {
+                inFlightLocks.remove(keyStr, lock);
+            }
         }
     }
 

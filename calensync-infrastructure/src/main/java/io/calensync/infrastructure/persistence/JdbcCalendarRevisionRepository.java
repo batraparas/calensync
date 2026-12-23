@@ -9,6 +9,8 @@ import io.calensync.domain.model.TenantId;
 import io.calensync.domain.model.VersionHash;
 import io.calensync.domain.port.CalendarRevisionRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -39,13 +41,19 @@ import java.util.stream.Collectors;
 public class JdbcCalendarRevisionRepository implements CalendarRevisionRepository {
 
     private final JdbcTemplate jdbc;
+    private final TransactionTemplate tx;
 
     public JdbcCalendarRevisionRepository(JdbcTemplate jdbc) {
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc must not be null");
+        this.tx = new TransactionTemplate(new DataSourceTransactionManager(Objects.requireNonNull(jdbc.getDataSource(), "dataSource must not be null")));
     }
 
     @Override
     public CalendarRevision save(CalendarRevision revision) {
+        return tx.execute(status -> saveTransactional(revision));
+    }
+
+    private CalendarRevision saveTransactional(CalendarRevision revision) {
         String weekendCsv = revision.weekendDays().stream()
                 .map(DayOfWeek::name)
                 .sorted()
@@ -61,7 +69,12 @@ public class JdbcCalendarRevisionRepository implements CalendarRevisionRepositor
                 ON CONFLICT (tenant_id, dataset_key, version_hash) DO UPDATE
                     SET effective_from = EXCLUDED.effective_from,
                         effective_to = EXCLUDED.effective_to,
-                        etag = EXCLUDED.etag
+                        etag = EXCLUDED.etag,
+                        payload_sha256 = EXCLUDED.payload_sha256,
+                        zone_id = EXCLUDED.zone_id,
+                        standard_cut_off = EXCLUDED.standard_cut_off,
+                        default_half_day_cut_off = EXCLUDED.default_half_day_cut_off,
+                        weekend_days = EXCLUDED.weekend_days
                 RETURNING id
                 """,
                 Long.class,
@@ -79,18 +92,25 @@ public class JdbcCalendarRevisionRepository implements CalendarRevisionRepositor
         );
 
         jdbc.update("DELETE FROM calendar_entries WHERE revision_id = ?", revisionId);
-        for (HolidayEntry entry : revision.specialDays().values()) {
-            jdbc.update("""
-                    INSERT INTO calendar_entries (revision_id, entry_date, day_type, entry_name, early_cut_off)
-                    VALUES (?, ?, ?, ?, ?)
-                    """,
-                    revisionId,
-                    java.sql.Date.valueOf(entry.date()),
-                    entry.dayType().name(),
-                    entry.name(),
-                    entry.earlyCutOff() != null ? Time.valueOf(entry.earlyCutOff()) : null
-            );
-        }
+        List<HolidayEntry> entries = List.copyOf(revision.specialDays().values());
+        jdbc.batchUpdate("""
+                INSERT INTO calendar_entries (revision_id, entry_date, day_type, entry_name, early_cut_off)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                entries,
+                200,
+                (ps, entry) -> {
+                    ps.setLong(1, revisionId);
+                    ps.setDate(2, java.sql.Date.valueOf(entry.date()));
+                    ps.setString(3, entry.dayType().name());
+                    ps.setString(4, entry.name().length() > 128 ? entry.name().substring(0, 128) : entry.name());
+                    if (entry.earlyCutOff() != null) {
+                        ps.setTime(5, Time.valueOf(entry.earlyCutOff()));
+                    } else {
+                        ps.setNull(5, java.sql.Types.TIME);
+                    }
+                }
+        );
         return revision;
     }
 

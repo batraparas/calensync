@@ -4,6 +4,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -16,6 +17,7 @@ import java.security.MessageDigest;
  * Protects {@code /api/v1/admin/**} endpoints with constant-time API key verification.
  * Returns RFC 7807 ProblemDetail (401 Unauthorized) on missing or invalid key.
  */
+@Order(4)
 public class AdminAuthFilter extends OncePerRequestFilter {
 
     public static final String ADMIN_KEY_HEADER = "X-Admin-Api-Key";
@@ -31,7 +33,11 @@ public class AdminAuthFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/api/v1/admin/");
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
+            return true;
+        }
+        String uri = request.getRequestURI();
+        return !uri.startsWith("/api/v1/admin/");
     }
 
     @Override

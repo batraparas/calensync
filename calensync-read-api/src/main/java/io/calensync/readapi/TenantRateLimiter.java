@@ -14,6 +14,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class TenantRateLimiter {
 
+    private static final int MAX_TRACKED_TENANTS = 10_000;
+
     private final long capacity;
     private final Duration refillPeriod;
     private final Clock clock;
@@ -38,6 +40,9 @@ public class TenantRateLimiter {
 
     public boolean tryConsume(TenantId tenantId) {
         Objects.requireNonNull(tenantId, "tenantId must not be null");
+        if (buckets.size() >= MAX_TRACKED_TENANTS && !buckets.containsKey(tenantId)) {
+            return false; // Bound memory against spoofed X-Tenant-Id floods
+        }
         Bucket bucket = buckets.computeIfAbsent(tenantId, k -> new Bucket(capacity, clock.instant()));
         return bucket.tryConsume(capacity, refillPeriod, clock.instant());
     }
