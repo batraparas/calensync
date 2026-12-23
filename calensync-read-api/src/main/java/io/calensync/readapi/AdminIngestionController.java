@@ -11,15 +11,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Year;
+
 /**
  * Admin endpoints (protected by {@link AdminAuthFilter}) to trigger live country holiday syncs
- * and inspect delta-ingestion metrics.
+ * (single year or configurable rolling multi-year horizon, default 5 years) and inspect delta-ingestion metrics.
  */
 @RestController
 @RequestMapping("/api/v1/admin/sync")
 public class AdminIngestionController {
 
-    public record SyncStats(long appliedCount, long deltaSkipCount, double deltaSkipRatio, long dlqCount) {
+    public record SyncStats(long appliedCount, long deltaSkipCount, double deltaSkipRatio, long dlqCount, int defaultYearsAhead) {
     }
 
     private final CountrySyncService countrySyncService;
@@ -46,6 +48,19 @@ public class AdminIngestionController {
         return countrySyncService.syncCountry(tenant, countryCode, year);
     }
 
+    @PostMapping("/countries/{countryCode}/range")
+    public DeltaSyncService.SyncResult syncCountryRange(
+            @PathVariable String countryCode,
+            @RequestParam(required = false) Integer startYear,
+            @RequestParam(required = false) Integer yearsAhead,
+            HttpServletRequest request
+    ) {
+        TenantId tenant = tenantResolver.resolve(request);
+        int effectiveStart = startYear != null ? startYear : Year.now().getValue();
+        int effectiveYears = yearsAhead != null ? yearsAhead : countrySyncService.defaultYearsAhead();
+        return countrySyncService.syncCountryRange(tenant, countryCode, effectiveStart, effectiveYears);
+    }
+
     @PostMapping("/all-countries")
     public CountrySyncService.BatchSyncReport syncAllCountries(
             @RequestParam(defaultValue = "2026") int year,
@@ -55,13 +70,26 @@ public class AdminIngestionController {
         return countrySyncService.syncAllCountries(tenant, year);
     }
 
+    @PostMapping("/all-countries/range")
+    public CountrySyncService.MultiYearBatchSyncReport syncAllCountriesRange(
+            @RequestParam(required = false) Integer startYear,
+            @RequestParam(required = false) Integer yearsAhead,
+            HttpServletRequest request
+    ) {
+        TenantId tenant = tenantResolver.resolve(request);
+        int effectiveStart = startYear != null ? startYear : Year.now().getValue();
+        int effectiveYears = yearsAhead != null ? yearsAhead : countrySyncService.defaultYearsAhead();
+        return countrySyncService.syncAllCountriesRange(tenant, effectiveStart, effectiveYears);
+    }
+
     @GetMapping("/stats")
     public SyncStats stats() {
         return new SyncStats(
                 deltaSyncService.appliedCount(),
                 deltaSyncService.deltaSkipCount(),
                 deltaSyncService.deltaSkipRatio(),
-                deltaSyncService.dlqCount()
+                deltaSyncService.dlqCount(),
+                countrySyncService.defaultYearsAhead()
         );
     }
 }
