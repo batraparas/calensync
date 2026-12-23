@@ -36,6 +36,10 @@ public class NagerDateSourceConnector implements SourceConnector {
 
     public static final String DEFAULT_BASE_URL = "https://date.nager.at";
     private static final Set<DayOfWeek> DEFAULT_WEEKEND = Set.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY);
+    private static final HttpClient SHARED_HTTP_CLIENT = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .build();
+    private static final ObjectMapper SHARED_MAPPER = new ObjectMapper();
 
     public record CountryInfo(String countryCode, String name) {
     }
@@ -46,9 +50,7 @@ public class NagerDateSourceConnector implements SourceConnector {
     private final ObjectMapper objectMapper;
 
     public NagerDateSourceConnector(String baseUrl, int year) {
-        this(baseUrl, year, HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(5))
-                .build(), new ObjectMapper());
+        this(baseUrl, year, SHARED_HTTP_CLIENT, SHARED_MAPPER);
     }
 
     public NagerDateSourceConnector(String baseUrl, int year, HttpClient httpClient, ObjectMapper objectMapper) {

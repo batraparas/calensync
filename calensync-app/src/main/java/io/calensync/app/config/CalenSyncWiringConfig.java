@@ -60,13 +60,13 @@ public class CalenSyncWiringConfig {
     }
 
     @Bean
-    @Profile("!docker")
+    @Profile("!docker & !prod")
     public CalendarRevisionRepository inMemoryCalendarRevisionRepository() {
         return new InMemoryCalendarRevisionRepository();
     }
 
     @Bean
-    @Profile("docker")
+    @Profile({"docker", "prod"})
     public CalendarRevisionRepository jdbcCalendarRevisionRepository(JdbcTemplate jdbcTemplate) {
         return new JdbcCalendarRevisionRepository(jdbcTemplate);
     }
@@ -81,14 +81,14 @@ public class CalenSyncWiringConfig {
 
     @Bean
     @Primary
-    @Profile("!docker")
+    @Profile("!docker & !prod")
     public CalendarCachePort standaloneCachePort(CaffeineCalendarCacheAdapter l1) {
         return l1;
     }
 
     @Bean
     @Primary
-    @Profile("docker")
+    @Profile({"docker", "prod"})
     public TieredCalendarCacheAdapter tieredCacheAdapter(
             CaffeineCalendarCacheAdapter l1,
             StringRedisTemplate redisTemplate,

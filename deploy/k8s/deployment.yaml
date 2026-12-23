@@ -20,6 +20,36 @@ spec:
           env:
             - name: SPRING_PROFILES_ACTIVE
               value: prod
+            - name: POSTGRES_HOST
+              value: postgres
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_DB
+              value: calensync
+            - name: REDIS_HOST
+              value: redis
+            - name: REDIS_PORT
+              value: "6379"
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: calensync-secrets
+                  key: postgres-user
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: calensync-secrets
+                  key: postgres-password
+            - name: CALENSYNC_ADMIN_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: calensync-secrets
+                  key: admin-api-key
+            - name: CALENSYNC_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: calensync-secrets
+                  key: webhook-secret
           readinessProbe:
             httpGet:
               path: /actuator/health
