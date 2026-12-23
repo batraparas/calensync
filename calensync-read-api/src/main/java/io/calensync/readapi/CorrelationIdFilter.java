@@ -9,10 +9,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Propagates or generates X-Correlation-Id on every request and binds it to SLF4J MDC.
+ * Uses lock-free {@link ThreadLocalRandom} hex IDs to avoid SecureRandom contention under high concurrency.
  */
 @Component
 public class CorrelationIdFilter extends OncePerRequestFilter {
@@ -28,7 +29,8 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
     ) throws ServletException, IOException {
         String correlationId = request.getHeader(CORRELATION_HEADER);
         if (correlationId == null || correlationId.isBlank()) {
-            correlationId = UUID.randomUUID().toString();
+            ThreadLocalRandom rnd = ThreadLocalRandom.current();
+            correlationId = Long.toHexString(rnd.nextLong()) + Long.toHexString(rnd.nextLong());
         }
         MDC.put(MDC_KEY, correlationId);
         response.setHeader(CORRELATION_HEADER, correlationId);
