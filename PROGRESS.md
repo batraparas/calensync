@@ -26,10 +26,11 @@
 - [x] **PR #7 (`feat/phase5-postgres-redis-live`)** — Merged to `main` (`ef308fc`): live PostgreSQL 16 + Flyway (`V2`) + Redis 7 L2 under `docker` Spring profile.
 - [x] **PR #8 (`feat/phase6-real-data-security`)** — Merged to `main` (`f231056`): 204 countries (2,638 real 2026 holidays), OWASP headers, `X-Admin-Api-Key`, HMAC-SHA256 webhooks (28/28).
 - [x] **PR #9 (`docs/update-readme-final`)** — Merged to `main` (`903d53a`): updated `README.md` with CI badge, API reference, config & live stats.
-- [x] **PR #10 (`feat/phase7-multiyear-autosync`)** — Configurable rolling multi-year horizon (`CALENSYNC_YEARS_AHEAD`, default `5`), `AnnualCalendarSyncScheduler` (default Jan 1st `0 0 0 1 1 *` UTC), `/range` admin endpoints, live `2026-2030` verified in PostgreSQL 16. Total: **29/29 tests passing**.
+- [x] **PR #10 (`feat/phase7-multiyear-autosync`)** — Merged to `main` (`f4a2e63`): configurable rolling multi-year horizon (`CALENSYNC_YEARS_AHEAD`, default `5`), `AnnualCalendarSyncScheduler`, `/range` admin endpoints (29/29).
+- [x] **PR #11 (`feat/phase8-optional-ui`)** — Separate, optional, zero-build `calensync-ui/` (JSON/CSV-Excel/Markdown/PDF-Print/cURL export + all API/Admin/Webhook screens), `CorsConfig`, and optional `docker compose --profile ui` Nginx service.
 
 ## Active Work
-- [/] Opening **PR #10**, verifying GitHub Actions CI green, and squash-merging.
+- [/] Running `mvn -B verify`, opening **PR #11**, verifying GitHub Actions CI green, and squash-merging.
 
 ## Upcoming Optional Enhancements (when Docker is installed locally)
 - Wire live Spring Data JPA / PostgreSQL + Testcontainers against `V1__initial_schema.sql`.
