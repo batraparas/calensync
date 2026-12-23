@@ -30,6 +30,15 @@ services:
       timeout: 3s
       retries: 10
 
+  ui:
+    image: nginx:alpine
+    container_name: calensync-ui
+    profiles: ["ui"]
+    ports:
+      - "3000:80"
+    volumes:
+      - ./calensync-ui:/usr/share/nginx/html:ro
+
 volumes:
   postgres_data:
   redis_data:

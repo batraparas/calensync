@@ -130,6 +130,20 @@ curl "http://localhost:8080/api/v1/corridors/value-date?source=TARGET2-EUR&targe
 
 ---
 
+## Optional Standalone UI (`calensync-ui/`)
+
+CalenSync ships an **optional, completely separate, zero-build developer UI** for visually querying APIs, triggering country syncs, testing HMAC webhooks, and exporting results as **JSON**, **CSV (Excel UTF-8 BOM)**, **Markdown**, **PDF (Print)**, or **cURL**.
+
+```bash
+# Opt in via Docker Compose profile (headless backend is unaffected by default)
+docker compose --profile ui up -d
+# Open http://localhost:3000
+```
+
+See [calensync-ui/README.md](calensync-ui/README.md) for details.
+
+---
+
 ## Configuration Reference
 
 | Env Variable | Default | Purpose |
