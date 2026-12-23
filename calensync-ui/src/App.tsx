@@ -246,19 +246,19 @@ export default function App() {
             <h2>CalenSync Platform Overview</h2>
             <p className="hint">Optional standalone frontend communicating purely over REST + CORS with the Java 21 backend.</p>
             <div className="quick-links">
-              <a className="link-card" href={`${base}/actuator/health`} target="_blank" rel="noreferrer">
+              <a className="link-card" href={`${base}/actuator/health`} target="_blank" rel="noopener noreferrer">
                 <strong><Activity size={14} /> Actuator Health</strong>
                 <span>{base}/actuator/health</span>
               </a>
-              <a className="link-card" href={`${base}/actuator/prometheus`} target="_blank" rel="noreferrer">
+              <a className="link-card" href={`${base}/actuator/prometheus`} target="_blank" rel="noopener noreferrer">
                 <strong><Activity size={14} /> Prometheus Metrics</strong>
                 <span>{base}/actuator/prometheus</span>
               </a>
-              <a className="link-card" href="http://localhost:3001/d/calensync-overview/calensync-overview" target="_blank" rel="noreferrer">
+              <a className="link-card" href="http://localhost:3001/d/calensync-overview/calensync-overview" target="_blank" rel="noopener noreferrer">
                 <strong><LayoutDashboard size={14} /> Grafana Dashboard</strong>
                 <span>http://localhost:3001 (admin / admin)</span>
               </a>
-              <a className="link-card" href="http://localhost:9090/targets" target="_blank" rel="noreferrer">
+              <a className="link-card" href="http://localhost:9090/targets" target="_blank" rel="noopener noreferrer">
                 <strong><Activity size={14} /> Prometheus Targets</strong>
                 <span>http://localhost:9090/targets</span>
               </a>
