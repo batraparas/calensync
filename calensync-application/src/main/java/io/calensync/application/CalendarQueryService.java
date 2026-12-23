@@ -28,11 +28,15 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class CalendarQueryService {
 
+    private record SeriesKey(TenantId tenantId, DatasetKey datasetKey) {
+    }
+
     private final CalendarEngine engine;
     private final CalendarRevisionRepository repository;
     private final CalendarCachePort cache;
     private final EventPublisherPort eventPublisher;
     private final ConcurrentHashMap<String, Object> inFlightLocks = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<SeriesKey, CalendarRevision> activeRevisionCache = new ConcurrentHashMap<>();
 
     public CalendarQueryService(
             CalendarEngine engine,
@@ -50,6 +54,7 @@ public class CalendarQueryService {
         Objects.requireNonNull(revision, "revision must not be null");
         Optional<CalendarRevision> previous = repository.findActive(revision.tenantId(), revision.datasetKey());
         CalendarRevision saved = repository.save(revision);
+        activeRevisionCache.put(new SeriesKey(saved.tenantId(), saved.datasetKey()), saved);
         eventPublisher.publish(new DomainEvent.RevisionActivatedEvent(
                 saved.tenantId(),
                 saved.datasetKey(),
@@ -61,8 +66,15 @@ public class CalendarQueryService {
     }
 
     public CalendarRevision getActiveRevision(TenantId tenantId, DatasetKey datasetKey) {
-        return repository.findActive(tenantId, datasetKey)
+        SeriesKey seriesKey = new SeriesKey(tenantId, datasetKey);
+        CalendarRevision cached = activeRevisionCache.get(seriesKey);
+        if (cached != null) {
+            return cached;
+        }
+        CalendarRevision loaded = repository.findActive(tenantId, datasetKey)
                 .orElseThrow(() -> new CalendarNotFoundException(tenantId, datasetKey));
+        activeRevisionCache.put(seriesKey, loaded);
+        return loaded;
     }
 
     public BusinessDayWindow getDayWindow(TenantId tenantId, DatasetKey datasetKey, LocalDate date) {

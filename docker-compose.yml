@@ -39,6 +39,32 @@ services:
     volumes:
       - ./calensync-ui:/usr/share/nginx/html:ro
 
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: calensync-prometheus
+    profiles: ["observability"]
+    ports:
+      - "9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: calensync-grafana
+    profiles: ["observability"]
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana-calensync-dashboard.json:/var/lib/grafana/dashboards/grafana-calensync-dashboard.json:ro
+    depends_on:
+      - prometheus
+
 volumes:
   postgres_data:
   redis_data:
