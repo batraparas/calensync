@@ -17,8 +17,19 @@ export type RunApiFn = (
   opts?: { admin?: boolean; body?: string; extraHeaders?: Record<string, string> },
 ) => Promise<ApiResult>;
 
+function getInitialTheme(): 'light' | 'dark' {
+  try {
+    const saved = localStorage.getItem('calensync-theme');
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'light';
+}
+
 export default function App() {
   const [view, setView] = useState<ViewId>('calendar');
+  const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [config, setConfig] = useState<ApiConfig>({
     baseUrl: 'http://localhost:8080',
@@ -30,6 +41,15 @@ export default function App() {
   const [result, setResult] = useState<ApiResult | null>(null);
   const [history, setHistory] = useState<ApiResult[]>([]);
   const healthAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('calensync-theme', theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
 
   const checkHealth = useCallback(async () => {
     healthAbortRef.current?.abort();
@@ -104,12 +124,14 @@ export default function App() {
         onSelect={setView}
         health={health}
         tenantId={config.tenantId}
+        theme={theme}
+        onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
         onOpenSettings={() => setSettingsOpen((o) => !o)}
       />
 
       <main className="workspace">
         {settingsOpen && (
-          <section className="panel settings-drawer">
+          <section className="panel settings-drawer fade-in">
             <div className="panel-head">
               <h3>Connection &amp; Credentials</h3>
               <button className="btn ghost sm" onClick={() => setSettingsOpen(false)} aria-label="Close settings">
@@ -146,7 +168,7 @@ export default function App() {
             </div>
             <div className="actions">
               <button id="checkHealthBtn" className="btn primary sm" onClick={checkHealth}>
-                <RefreshCw size={14} /> Test Connection
+                <RefreshCw size={14} className={health === 'checking' ? 'spin' : ''} /> Test Connection
               </button>
             </div>
           </section>

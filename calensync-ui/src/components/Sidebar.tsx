@@ -4,8 +4,10 @@ import {
   CalendarDays,
   GitCompare,
   LayoutDashboard,
+  Moon,
   Settings2,
   ShieldCheck,
+  Sun,
   Webhook,
 } from 'lucide-react';
 
@@ -16,6 +18,8 @@ interface SidebarProps {
   onSelect: (view: ViewId) => void;
   health: 'checking' | 'up' | 'down';
   tenantId: string;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
   onOpenSettings: () => void;
 }
 
@@ -28,7 +32,15 @@ export const NAV_ITEMS: { id: ViewId; label: string; key: string; icon: typeof L
   { id: 'webhook', label: 'Webhook Studio', key: '6', icon: Webhook },
 ];
 
-export default function Sidebar({ active, onSelect, health, tenantId, onOpenSettings }: SidebarProps) {
+export default function Sidebar({
+  active,
+  onSelect,
+  health,
+  tenantId,
+  theme,
+  onToggleTheme,
+  onOpenSettings,
+}: SidebarProps) {
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -50,7 +62,9 @@ export default function Sidebar({ active, onSelect, health, tenantId, onOpenSett
             className={`nav-item ${active === id ? 'active' : ''}`}
             onClick={() => onSelect(id)}
           >
-            <Icon size={16} />
+            <span className="nav-icon">
+              <Icon size={15} />
+            </span>
             <span>{label}</span>
             <kbd>{key}</kbd>
           </button>
@@ -68,14 +82,20 @@ export default function Sidebar({ active, onSelect, health, tenantId, onOpenSett
       </div>
 
       <div className="sidebar-footer">
-        <div className={`health-indicator ${health}`} id="healthStatus">
-          <span className="status-dot" />
-          <span>{health === 'up' ? 'API UP' : health === 'down' ? 'API Offline' : 'Checking…'}</span>
-        </div>
-        <button className="tenant-chip" onClick={onOpenSettings} title="Configure API URL, tenant, and admin key">
-          <Settings2 size={13} />
-          <span>{tenantId || 'default'}</span>
+        <button className="theme-btn" id="themeToggleBtn" onClick={onToggleTheme}>
+          {theme === 'light' ? <Moon size={13} /> : <Sun size={13} />}
+          <span>{theme === 'light' ? 'Switch to Dark' : 'Switch to Light'}</span>
         </button>
+        <div className="footer-row">
+          <div className={`health-indicator ${health}`} id="healthStatus">
+            <span className="status-dot" />
+            <span>{health === 'up' ? 'API UP' : health === 'down' ? 'API Offline' : 'Checking…'}</span>
+          </div>
+          <button className="tenant-chip" onClick={onOpenSettings} title="Configure API URL, tenant, and admin key">
+            <Settings2 size={13} />
+            <span>{tenantId || 'default'}</span>
+          </button>
+        </div>
       </div>
     </aside>
   );
