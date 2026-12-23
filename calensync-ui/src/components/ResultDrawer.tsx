@@ -1,5 +1,15 @@
 import { useRef, useState } from 'react';
-import { Copy, FileJson, FileSpreadsheet, FileText, History, Table2, Terminal } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  FileJson,
+  FileSpreadsheet,
+  FileText,
+  History,
+  Inbox,
+  Table2,
+  Terminal,
+} from 'lucide-react';
 import type { ApiResult } from '../lib/api';
 import { exportCsv, exportJson, exportPdf, exportXlsx, toMarkdown, toRows } from '../utils/export';
 
@@ -45,16 +55,22 @@ export default function ResultDrawer({ result, history, loading, onSelectHistory
       <div className="result-top">
         <div className="result-title-group">
           <h3>Inspector</h3>
-          {result && (
-            <div className="pill-strip">
+          {result && !loading && (
+            <div className="pill-strip fade-in">
               <span className={`pill ${badgeClass}`}>HTTP {result.status || 'ERR'}</span>
               <span className="pill mono">{result.ms} ms</span>
               {result.etag !== '—' && <span className="pill mono">ETag {result.etag}</span>}
-              {toast && <span className="pill ok">{toast}</span>}
+              {toast && (
+                <span className="pill ok">
+                  <Check size={11} /> {toast}
+                </span>
+              )}
             </div>
           )}
           <div className="meta" id="responseMeta">
-            {result
+            {loading
+              ? 'Loading live response from CalenSync…'
+              : result
               ? `${result.title} · ${result.method} ${result.path} · Correlation-Id: ${result.correlationId}`
               : 'Execute any query or click a day on the calendar to inspect payloads and export.'}
           </div>
@@ -70,27 +86,27 @@ export default function ResultDrawer({ result, history, loading, onSelectHistory
             </button>
           </div>
 
-          <button id="exportXlsxBtn" className="btn ghost sm" disabled={!result} onClick={() => result && exportXlsx(result.data, result.title)}>
+          <button id="exportXlsxBtn" className="btn ghost sm" disabled={!result || loading} onClick={() => result && exportXlsx(result.data, result.title)}>
             <FileSpreadsheet size={13} /> .xlsx
           </button>
           <button
             id="exportPdfBtn"
             className="btn ghost sm"
-            disabled={!result}
+            disabled={!result || loading}
             onClick={() => result && exportPdf(result.data, result.title, `HTTP ${result.status} · ${result.ms} ms`)}
           >
             <FileText size={13} /> .pdf
           </button>
-          <button id="exportJsonBtn" className="btn ghost sm" disabled={!result} onClick={() => result && exportJson(result.data)}>
+          <button id="exportJsonBtn" className="btn ghost sm" disabled={!result || loading} onClick={() => result && exportJson(result.data)}>
             .json
           </button>
-          <button id="exportCsvBtn" className="btn ghost sm" disabled={!result} onClick={() => result && exportCsv(result.data)}>
+          <button id="exportCsvBtn" className="btn ghost sm" disabled={!result || loading} onClick={() => result && exportCsv(result.data)}>
             .csv
           </button>
           <button
             id="exportMdBtn"
             className="btn ghost sm"
-            disabled={!result}
+            disabled={!result || loading}
             onClick={() => result && copyText(toMarkdown(result.data), 'Markdown copied!')}
           >
             <Copy size={13} /> MD
@@ -98,7 +114,7 @@ export default function ResultDrawer({ result, history, loading, onSelectHistory
           <button
             id="copyCurlBtn"
             className="btn ghost sm"
-            disabled={!result || !result.curl}
+            disabled={!result || !result.curl || loading}
             onClick={() => result && copyText(result.curl, 'cURL copied!')}
           >
             <Terminal size={13} /> cURL
@@ -120,17 +136,32 @@ export default function ResultDrawer({ result, history, loading, onSelectHistory
       )}
 
       {loading ? (
-        <div className="output skeleton">Fetching live response…</div>
+        <div className="output skeleton-box" aria-label="Loading response">
+          <div className="skeleton-stack">
+            <div className="skeleton-bar" style={{ width: '42%' }} />
+            <div className="skeleton-bar" style={{ width: '78%' }} />
+            <div className="skeleton-bar" style={{ width: '64%' }} />
+            <div className="skeleton-bar" style={{ width: '52%' }} />
+          </div>
+        </div>
       ) : !result ? (
-        <div className="output empty-state">No response yet — pick an action above.</div>
+        <div className="empty-state">
+          <div className="empty-state-icon"><Inbox size={20} /></div>
+          <strong>No response yet</strong>
+          <span>Click any date on the calendar, run a corridor calculation, or trigger a quick check to inspect live JSON, table rows, and exports.</span>
+        </div>
       ) : mode === 'json' ? (
-        <pre id="resultOutput" className="output mono">
+        <pre id="resultOutput" className="output mono fade-in">
           {JSON.stringify(result.data, null, 2)}
         </pre>
       ) : columns.length === 0 ? (
-        <div id="resultOutput" className="output empty-state">No columns to display.</div>
+        <div id="resultOutput" className="empty-state">
+          <div className="empty-state-icon"><Table2 size={18} /></div>
+          <strong>No columns to display</strong>
+          <span>The response returned an empty object. Switch to JSON view to inspect the raw payload.</span>
+        </div>
       ) : (
-        <div className="table-wrap" id="resultOutput">
+        <div className="table-wrap fade-in" id="resultOutput">
           <table>
             <thead>
               <tr>

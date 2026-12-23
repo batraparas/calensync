@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Clock, Search } from 'lucide-react';
+import {
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Info,
+  Loader2,
+  RefreshCw,
+  Search,
+  XCircle,
+} from 'lucide-react';
 import type { RunApiFn } from '../App';
 import type { ApiConfig, DayWindowResponse } from '../lib/api';
 import { PRESET_DATASETS, getBaseUrl, getTenantHeaders } from '../lib/api';
@@ -7,6 +17,11 @@ import { PRESET_DATASETS, getBaseUrl, getTenantHeaders } from '../lib/api';
 interface CalendarGridViewProps {
   config: ApiConfig;
   runApi: RunApiFn;
+}
+
+interface MonthError {
+  kind: 'warn' | 'info' | 'err';
+  message: string;
 }
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -25,7 +40,9 @@ export default function CalendarGridView({ config, runApi }: CalendarGridViewPro
   const [selectedDate, setSelectedDate] = useState('2026-12-25');
   const [days, setDays] = useState<Record<string, DayWindowResponse>>({});
   const [loadingMonth, setLoadingMonth] = useState(false);
-  const [monthError, setMonthError] = useState('');
+  const [monthError, setMonthError] = useState<MonthError | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [busyAction, setBusyAction] = useState<'day' | 'cutoff' | null>(null);
 
   const monthLabel = new Date(year, month, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' });
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -36,7 +53,7 @@ export default function CalendarGridView({ config, runApi }: CalendarGridViewPro
     const ds = activeDataset.trim();
     if (!ds) {
       setDays({});
-      setMonthError('');
+      setMonthError(null);
       setLoadingMonth(false);
       return;
     }
@@ -45,21 +62,21 @@ export default function CalendarGridView({ config, runApi }: CalendarGridViewPro
     const tenant = config.tenantId.trim() || 'default';
     const cacheKey = `${base}|${tenant}|${ds}|${year}-${pad(month + 1)}`;
     const cached = monthCache.get(cacheKey);
-    if (cached) {
+    if (cached && reloadTick === 0) {
       setDays(cached);
-      setMonthError('');
+      setMonthError(null);
       setLoadingMonth(false);
       return;
     }
 
     const controller = new AbortController();
     setLoadingMonth(true);
-    setMonthError('');
+    setMonthError(null);
     setDays({});
 
     (async () => {
       const map: Record<string, DayWindowResponse> = {};
-      let firstError = '';
+      let firstError: MonthError | null = null;
       const headers = getTenantHeaders(config);
 
       const fetches = Array.from({ length: daysInMonth }, (_, i) => {
@@ -73,11 +90,20 @@ export default function CalendarGridView({ config, runApi }: CalendarGridViewPro
               if (!firstError) {
                 if (r.status === 429) {
                   const retry = r.headers.get('Retry-After');
-                  firstError = `Rate limit reached (HTTP 429). Retry${retry ? ` in ${retry}s` : ' shortly'}.`;
+                  firstError = {
+                    kind: 'warn',
+                    message: `Rate limit reached (HTTP 429). Retry${retry ? ` in ${retry}s` : ' shortly'}.`,
+                  };
                 } else if (r.status === 404) {
-                  firstError = `Dataset "${ds}" not found (HTTP 404). Check the key or sync it in Global Sync.`;
+                  firstError = {
+                    kind: 'info',
+                    message: `Dataset "${ds}" is not synced yet (HTTP 404). Sync it in Global Sync or choose another preset.`,
+                  };
                 } else {
-                  firstError = `Failed to load calendar data (HTTP ${r.status}).`;
+                  firstError = {
+                    kind: 'err',
+                    message: `Failed to load calendar data (HTTP ${r.status}).`,
+                  };
                 }
               }
               return null;
@@ -89,7 +115,10 @@ export default function CalendarGridView({ config, runApi }: CalendarGridViewPro
           })
           .catch((err) => {
             if ((err as Error)?.name !== 'AbortError' && !firstError) {
-              firstError = 'Network error — check API Base URL and backend status.';
+              firstError = {
+                kind: 'err',
+                message: 'Network error — check API Base URL and backend status.',
+              };
             }
           });
       });
@@ -101,18 +130,17 @@ export default function CalendarGridView({ config, runApi }: CalendarGridViewPro
         if (!firstError) monthCache.set(cacheKey, map);
         setDays(map);
       }
-      if (firstError) {
-        setMonthError(firstError);
-      }
+      if (firstError) setMonthError(firstError);
       setLoadingMonth(false);
     })();
 
     return () => controller.abort();
-  }, [config.baseUrl, config.tenantId, activeDataset, year, month, daysInMonth]);
+  }, [config.baseUrl, config.tenantId, activeDataset, year, month, daysInMonth, reloadTick]);
 
   const commitDataset = (next: string) => {
     const trimmed = next.trim();
     setDatasetInput(next);
+    setReloadTick(0);
     if (trimmed) setActiveDataset(trimmed);
   };
 
@@ -121,26 +149,44 @@ export default function CalendarGridView({ config, runApi }: CalendarGridViewPro
     if (!ds) return;
     setActiveDataset(ds);
     setSelectedDate(dateStr);
-    await runApi(
-      `Day: ${ds} (${dateStr})`,
-      'GET',
-      `/api/v1/calendars/${encodeURIComponent(ds)}/days/${dateStr}`,
-    );
+    setBusyAction('day');
+    try {
+      await runApi(
+        `Day: ${ds} (${dateStr})`,
+        'GET',
+        `/api/v1/calendars/${encodeURIComponent(ds)}/days/${dateStr}`,
+      );
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   const checkCutOff = async () => {
     const ds = datasetInput.trim() || activeDataset.trim();
     if (!ds) return;
     setActiveDataset(ds);
-    await runApi(
-      `Cut-Off: ${ds}`,
-      'GET',
-      `/api/v1/calendars/${encodeURIComponent(ds)}/cut-off`,
-    );
+    setBusyAction('cutoff');
+    try {
+      await runApi(
+        `Cut-Off: ${ds}`,
+        'GET',
+        `/api/v1/calendars/${encodeURIComponent(ds)}/cut-off`,
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const retryMonth = () => {
+    const base = getBaseUrl(config);
+    const tenant = config.tenantId.trim() || 'default';
+    monthCache.delete(`${base}|${tenant}|${activeDataset.trim()}|${year}-${pad(month + 1)}`);
+    setReloadTick((t) => t + 1);
   };
 
   const shiftMonth = (delta: number) => {
     const d = new Date(year, month + delta, 1);
+    setReloadTick(0);
     setYear(d.getFullYear());
     setMonth(d.getMonth());
   };
@@ -150,7 +196,7 @@ export default function CalendarGridView({ config, runApi }: CalendarGridViewPro
   const openCount = Object.values(days).filter((d) => d.dayType === 'BUSINESS_DAY').length;
 
   return (
-    <section className="panel">
+    <section className="panel fade-in">
       <div className="panel-head">
         <div>
           <h2>Interactive Clearing Calendar</h2>
@@ -164,12 +210,10 @@ export default function CalendarGridView({ config, runApi }: CalendarGridViewPro
               value={datasetInput}
               onChange={(e) => setDatasetInput(e.target.value)}
               onBlur={() => {
-                if (datasetInput.trim()) setActiveDataset(datasetInput.trim());
+                if (datasetInput.trim()) commitDataset(datasetInput);
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && datasetInput.trim()) {
-                  setActiveDataset(datasetInput.trim());
-                }
+                if (e.key === 'Enter' && datasetInput.trim()) commitDataset(datasetInput);
               }}
               list="datasetPresets"
               placeholder="TARGET2-EUR / CC-US"
@@ -180,11 +224,23 @@ export default function CalendarGridView({ config, runApi }: CalendarGridViewPro
               ))}
             </datalist>
           </div>
-          <button id="lookupDayBtn" className="btn primary sm" onClick={() => inspectDay(selectedDate)}>
+          <button
+            id="lookupDayBtn"
+            className="btn primary sm"
+            disabled={busyAction !== null}
+            onClick={() => inspectDay(selectedDate)}
+          >
+            {busyAction === 'day' ? <Loader2 size={14} className="spin" /> : null}
             Inspect Selected
           </button>
-          <button id="lookupCutoffBtn" className="btn ghost sm" onClick={checkCutOff}>
-            <Clock size={14} /> Live Cut-Off
+          <button
+            id="lookupCutoffBtn"
+            className="btn ghost sm"
+            disabled={busyAction !== null}
+            onClick={checkCutOff}
+          >
+            {busyAction === 'cutoff' ? <Loader2 size={14} className="spin" /> : <Clock size={14} />}
+            Live Cut-Off
           </button>
         </div>
       </div>
@@ -205,7 +261,7 @@ export default function CalendarGridView({ config, runApi }: CalendarGridViewPro
         <button className="btn ghost sm" onClick={() => shiftMonth(-1)} aria-label="Previous month">
           <ChevronLeft size={15} />
         </button>
-        <strong>{monthLabel} {loadingMonth && <span className="meta">· loading…</span>}</strong>
+        <strong>{monthLabel}</strong>
         <button className="btn ghost sm" onClick={() => shiftMonth(1)} aria-label="Next month">
           <ChevronRight size={15} />
         </button>
@@ -218,8 +274,20 @@ export default function CalendarGridView({ config, runApi }: CalendarGridViewPro
       </div>
 
       {monthError && (
-        <div className="cal-error" role="alert">
-          {monthError}
+        <div className={`state-banner ${monthError.kind}`} role="alert">
+          <span className="state-banner-body">
+            {monthError.kind === 'warn' ? (
+              <AlertTriangle size={15} />
+            ) : monthError.kind === 'info' ? (
+              <Info size={15} />
+            ) : (
+              <XCircle size={15} />
+            )}
+            <span>{monthError.message}</span>
+          </span>
+          <button className="btn ghost sm" onClick={retryMonth}>
+            <RefreshCw size={13} /> Retry
+          </button>
         </div>
       )}
 
@@ -230,27 +298,31 @@ export default function CalendarGridView({ config, runApi }: CalendarGridViewPro
         {Array.from({ length: firstDow }).map((_, i) => (
           <div key={`empty-${i}`} className="cal-cell empty" />
         ))}
-        {Array.from({ length: daysInMonth }, (_, i) => {
-          const dayNum = i + 1;
-          const dateStr = `${year}-${pad(month + 1)}-${pad(dayNum)}`;
-          const info = days[dateStr];
-          const cls = info ? info.dayType.toLowerCase() : 'unknown';
-          const isSelected = dateStr === selectedDate;
-          return (
-            <button
-              key={dateStr}
-              className={`cal-cell ${cls} ${isSelected ? 'selected' : ''}`}
-              onClick={() => inspectDay(dateStr)}
-              title={info?.note || info?.dayType || dateStr}
-            >
-              <span className="cal-num">{dayNum}</span>
-              {info?.note && info.dayType !== 'WEEKEND' && <span className="cal-note">{info.note}</span>}
-              {info?.dayType === 'HALF_DAY' && info.effectiveCutOff && (
-                <span className="cal-cut mono">{String(info.effectiveCutOff).slice(0, 5)}</span>
-              )}
-            </button>
-          );
-        })}
+        {loadingMonth
+          ? Array.from({ length: daysInMonth }, (_, i) => (
+              <div key={`sk-${i}`} className="cal-cell skeleton" aria-hidden="true" />
+            ))
+          : Array.from({ length: daysInMonth }, (_, i) => {
+              const dayNum = i + 1;
+              const dateStr = `${year}-${pad(month + 1)}-${pad(dayNum)}`;
+              const info = days[dateStr];
+              const cls = info ? info.dayType.toLowerCase() : 'unknown';
+              const isSelected = dateStr === selectedDate;
+              return (
+                <button
+                  key={dateStr}
+                  className={`cal-cell ${cls} ${isSelected ? 'selected' : ''}`}
+                  onClick={() => inspectDay(dateStr)}
+                  title={info?.note || info?.dayType || dateStr}
+                >
+                  <span className="cal-num">{dayNum}</span>
+                  {info?.note && info.dayType !== 'WEEKEND' && <span className="cal-note">{info.note}</span>}
+                  {info?.dayType === 'HALF_DAY' && info.effectiveCutOff && (
+                    <span className="cal-cut mono">{String(info.effectiveCutOff).slice(0, 5)}</span>
+                  )}
+                </button>
+              );
+            })}
       </div>
     </section>
   );

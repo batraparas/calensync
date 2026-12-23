@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Loader2 } from 'lucide-react';
 import type { RunApiFn } from '../App';
 
 interface CorridorViewProps {
@@ -29,29 +29,35 @@ export default function CorridorView({ runApi }: CorridorViewProps) {
   const [cutOffTime, setCutOffTime] = useState('15:00');
   const [submittedAt, setSubmittedAt] = useState('2026-12-24T12:00:00Z');
   const [vd, setVd] = useState<ValueDatePayload | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const calculate = async () => {
     setVd(null);
-    const q = new URLSearchParams({
-      source: srcCal.trim(),
-      target: dstCal.trim(),
-      settlementDays,
-      zoneId: zoneId.trim(),
-      cutOffTime: cutOffTime.trim(),
-      submittedAt: submittedAt.trim(),
-    });
-    const res = await runApi(
-      `Value Date: ${srcCal} → ${dstCal}`,
-      'GET',
-      `/api/v1/corridors/value-date?${q.toString()}`,
-    );
-    if (res.status === 200 && res.data && typeof res.data === 'object') {
-      setVd(res.data as ValueDatePayload);
+    setBusy(true);
+    try {
+      const q = new URLSearchParams({
+        source: srcCal.trim(),
+        target: dstCal.trim(),
+        settlementDays,
+        zoneId: zoneId.trim(),
+        cutOffTime: cutOffTime.trim(),
+        submittedAt: submittedAt.trim(),
+      });
+      const res = await runApi(
+        `Value Date: ${srcCal} → ${dstCal}`,
+        'GET',
+        `/api/v1/corridors/value-date?${q.toString()}`,
+      );
+      if (res.status === 200 && res.data && typeof res.data === 'object') {
+        setVd(res.data as ValueDatePayload);
+      }
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <section className="panel">
+    <section className="panel fade-in">
       <div className="panel-head">
         <div>
           <h2>Cross-Border Value-Date Engine</h2>
@@ -111,13 +117,24 @@ export default function CorridorView({ runApi }: CorridorViewProps) {
       </div>
 
       <div className="actions">
-        <button id="calcValueDateBtn" className="btn primary" onClick={calculate}>
-          Calculate Earliest Value Date <ArrowRight size={15} />
+        <button id="calcValueDateBtn" className="btn primary" disabled={busy} onClick={calculate}>
+          {busy ? <Loader2 size={15} className="spin" /> : null}
+          {busy ? 'Calculating…' : 'Calculate Earliest Value Date'}
+          {!busy && <ArrowRight size={15} />}
         </button>
       </div>
 
-      {vd && (
-        <div className="timeline-card">
+      {busy && (
+        <div className="timeline-card" aria-hidden="true">
+          <div className="skeleton-bar lg" style={{ width: 110 }} />
+          <div className="skeleton-bar lg" style={{ width: 140 }} />
+          <div className="skeleton-bar lg" style={{ width: 90 }} />
+          <div className="skeleton-bar lg" style={{ width: 120 }} />
+        </div>
+      )}
+
+      {!busy && vd && (
+        <div className="timeline-card fade-in">
           <div className="timeline-step">
             <span className="meta">Submitted</span>
             <strong className="mono">{vd.submissionDate}</strong>
