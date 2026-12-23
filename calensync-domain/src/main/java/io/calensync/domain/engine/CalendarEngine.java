@@ -148,6 +148,18 @@ public final class CalendarEngine {
         );
     }
 
+    public BusinessDayWindow materializeDay(CalendarRevision revision, LocalDate date) {
+        Objects.requireNonNull(revision, "revision must not be null");
+        Objects.requireNonNull(date, "date must not be null");
+
+        DayType type = evaluateDay(revision, date);
+        HolidayEntry special = revision.specialDays().get(date);
+        boolean open = type == DayType.BUSINESS_DAY || type == DayType.HALF_DAY;
+        LocalTime cutOff = revision.cutOffRule().cutOffFor(type, special);
+        String note = special != null ? special.name() : (type == DayType.WEEKEND ? date.getDayOfWeek().name() : null);
+        return new BusinessDayWindow(date, open, type, cutOff, note);
+    }
+
     public List<BusinessDayWindow> materializeWindow(
             CalendarRevision revision,
             LocalDate startInclusive,
@@ -162,12 +174,7 @@ public final class CalendarEngine {
 
         List<BusinessDayWindow> windows = new ArrayList<>();
         for (LocalDate d = startInclusive; !d.isAfter(endInclusive); d = d.plusDays(1)) {
-            DayType type = evaluateDay(revision, d);
-            HolidayEntry special = revision.specialDays().get(d);
-            boolean open = type == DayType.BUSINESS_DAY || type == DayType.HALF_DAY;
-            LocalTime cutOff = revision.cutOffRule().cutOffFor(type, special);
-            String note = special != null ? special.name() : (type == DayType.WEEKEND ? d.getDayOfWeek().name() : null);
-            windows.add(new BusinessDayWindow(d, open, type, cutOff, note));
+            windows.add(materializeDay(revision, d));
         }
         return windows;
     }

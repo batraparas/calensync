@@ -87,17 +87,18 @@ public class CalendarQueryService {
         }
 
         // Single-flight stampede protection per versioned key.
-        Object lock = inFlightLocks.computeIfAbsent(key.asString(), k -> new Object());
+        String keyStr = key.asString();
+        Object lock = inFlightLocks.computeIfAbsent(keyStr, k -> new Object());
         try {
             synchronized (lock) {
                 return cache.get(key).orElseGet(() -> {
-                    BusinessDayWindow computed = engine.materializeWindow(revision, date, date).getFirst();
+                    BusinessDayWindow computed = engine.materializeDay(revision, date);
                     cache.put(key, computed);
                     return computed;
                 });
             }
         } finally {
-            inFlightLocks.remove(key.asString(), lock);
+            inFlightLocks.remove(keyStr, lock);
         }
     }
 
