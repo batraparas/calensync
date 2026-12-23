@@ -41,13 +41,14 @@ export function exportXlsx(data: unknown, title = 'CalenSync', filename = 'calen
   const rows = toRows(data).map((row) => {
     const clean: Record<string, string> = {};
     for (const [k, v] of Object.entries(row)) {
-      clean[k] = neutralizeFormula(stringifyCell(v));
+      clean[neutralizeFormula(k)] = neutralizeFormula(stringifyCell(v));
     }
     return clean;
   });
   const ws = XLSX.utils.json_to_sheet(rows);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, title.slice(0, 31));
+  const sheetName = title.replace(/[:\\/?*[\]]/g, ' ').trim().slice(0, 31) || 'CalenSync';
+  XLSX.utils.book_append_sheet(wb, ws, sheetName);
   XLSX.writeFile(wb, filename);
 }
 
