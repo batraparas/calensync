@@ -172,9 +172,10 @@ public class CalenSyncWiringConfig {
     @Bean
     public CountrySyncService countrySyncService(
             DeltaSyncService deltaSyncService,
-            @Value("${calensync.ingestion.nager-base-url:https://date.nager.at}") String nagerBaseUrl
+            @Value("${calensync.ingestion.nager-base-url:https://date.nager.at}") String nagerBaseUrl,
+            @Value("${calensync.ingestion.years-ahead:5}") int yearsAhead
     ) {
-        return new CountrySyncService(deltaSyncService, nagerBaseUrl);
+        return new CountrySyncService(deltaSyncService, nagerBaseUrl, yearsAhead);
     }
 
     @Bean

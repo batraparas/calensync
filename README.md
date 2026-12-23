@@ -88,9 +88,11 @@ java -jar calensync-app/target/calensync-app-0.1.0-SNAPSHOT.jar --spring.profile
 | `GET /api/v1/calendars/{datasetKey}/cut-off` | `X-Tenant-Id` | Cut-off check & next open cut-off instant |
 | `GET /api/v1/corridors/value-date` | `X-Tenant-Id` | Deterministic cross-border `T+N` value-date calculation |
 | `GET /api/v1/calendars/{datasetKey}/diff` | `X-Tenant-Id` | Holiday diff between two immutable versions |
-| `POST /api/v1/admin/sync/countries/{code}?year=2026` | `X-Admin-Api-Key` | Delta-sync one country from Nager.Date |
-| `POST /api/v1/admin/sync/all-countries?year=2026` | `X-Admin-Api-Key` | Delta-sync all **204 countries** from Nager.Date |
-| `GET /api/v1/admin/sync/stats` | `X-Admin-Api-Key` | Applied count, delta-skip ratio & DLQ count |
+| `POST /api/v1/admin/sync/countries/{code}?year=2026` | `X-Admin-Api-Key` | Delta-sync one country for a single year |
+| `POST /api/v1/admin/sync/countries/{code}/range` | `X-Admin-Api-Key` | Delta-sync one country across rolling horizon (`startYear`, `yearsAhead`, default `5`) |
+| `POST /api/v1/admin/sync/all-countries?year=2026` | `X-Admin-Api-Key` | Delta-sync all **204 countries** for a single year |
+| `POST /api/v1/admin/sync/all-countries/range` | `X-Admin-Api-Key` | Delta-sync all **204 countries** across rolling horizon (`startYear`, `yearsAhead`, default `5`) |
+| `GET /api/v1/admin/sync/stats` | `X-Admin-Api-Key` | Applied count, delta-skip ratio, DLQ count & `defaultYearsAhead` |
 | `POST /api/v1/webhooks/calendars/{datasetKey}` | `X-CalenSync-Signature` | Inbound webhook verified via constant-time HMAC-SHA256 |
 
 ### Example Calls
@@ -138,6 +140,11 @@ curl "http://localhost:8080/api/v1/corridors/value-date?source=TARGET2-EUR&targe
 | `CALENSYNC_ADMIN_API_KEY` | `dev-admin-key-change-me` | Required `X-Admin-Api-Key` for `/api/v1/admin/**` |
 | `CALENSYNC_WEBHOOK_SECRET` | `dev-webhook-secret-change-me` | HMAC-SHA256 signing secret for webhooks |
 | `CALENSYNC_NAGER_BASE_URL` | `https://date.nager.at` | Upstream public-holiday API base URL |
+| `CALENSYNC_YEARS_AHEAD` | `5` | Rolling multi-year horizon (`1`–`20`) |
+| `CALENSYNC_AUTO_SYNC_ENABLED` | `true` | Enable/disable scheduled rolling sync |
+| `CALENSYNC_AUTO_SYNC_CRON` | `0 0 0 1 1 *` | Cron schedule (default: **Jan 1st 00:00** every year) |
+| `CALENSYNC_AUTO_SYNC_ZONE` | `UTC` | Timezone for scheduled sync |
+| `CALENSYNC_AUTO_SYNC_TENANT` | `default` | Target tenant for scheduled sync |
 
 ---
 

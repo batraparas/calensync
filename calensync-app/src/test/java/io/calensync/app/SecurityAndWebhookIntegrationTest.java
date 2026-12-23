@@ -44,7 +44,8 @@ class SecurityAndWebhookIntegrationTest {
                         .header(AdminAuthFilter.ADMIN_KEY_HEADER, "dev-admin-key-change-me"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(jsonPath("$.dlqCount").value(0));
+                .andExpect(jsonPath("$.dlqCount").value(0))
+                .andExpect(jsonPath("$.defaultYearsAhead").value(5));
     }
 
     @Test

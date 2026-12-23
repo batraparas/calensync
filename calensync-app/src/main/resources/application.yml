@@ -39,3 +39,9 @@ calensync:
     webhook-secret: ${CALENSYNC_WEBHOOK_SECRET:dev-webhook-secret-change-me}
   ingestion:
     nager-base-url: ${CALENSYNC_NAGER_BASE_URL:https://date.nager.at}
+    years-ahead: ${CALENSYNC_YEARS_AHEAD:5}
+    auto-sync:
+      enabled: ${CALENSYNC_AUTO_SYNC_ENABLED:true}
+      cron: "${CALENSYNC_AUTO_SYNC_CRON:0 0 0 1 1 *}"
+      zone: ${CALENSYNC_AUTO_SYNC_ZONE:UTC}
+      tenant: ${CALENSYNC_AUTO_SYNC_TENANT:default}
