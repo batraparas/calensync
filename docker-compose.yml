@@ -37,7 +37,7 @@ services:
     ports:
       - "3000:80"
     volumes:
-      - ./calensync-ui:/usr/share/nginx/html:ro
+      - ./calensync-ui/dist:/usr/share/nginx/html:ro
 
   prometheus:
     image: prom/prometheus:latest
