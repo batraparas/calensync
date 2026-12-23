@@ -2,55 +2,105 @@
   "title": "CalenSync Overview",
   "uid": "calensync-overview",
   "schemaVersion": 39,
-  "version": 1,
-  "tags": ["calensync", "caching", "mcp"],
+  "version": 2,
+  "refresh": "5s",
+  "time": { "from": "now-15m", "to": "now" },
+  "tags": ["calensync", "caching", "jvm"],
   "panels": [
     {
       "id": 1,
-      "title": "Read API Latency (p95 / p99)",
+      "title": "HTTP Request Rate by Status (req/s)",
       "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
       "targets": [
-        { "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{uri=~\"/api/v1/.*\"}[5m])) by (le))", "legendFormat": "p95" },
-        { "expr": "histogram_quantile(0.99, sum(rate(http_server_requests_seconds_bucket{uri=~\"/api/v1/.*\"}[5m])) by (le))", "legendFormat": "p99" }
+        {
+          "refId": "A",
+          "expr": "sum by (status) (rate(http_server_requests_seconds_count[1m]))",
+          "legendFormat": "HTTP {{status}}"
+        }
       ]
     },
     {
       "id": 2,
-      "title": "Cache Hit Rate (L1 Caffeine vs L2 Redis)",
+      "title": "Request Latency — Avg & Max (ms)",
       "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "ms" }, "overrides": [] },
       "targets": [
-        { "expr": "rate(calensync_cache_l1_hits_total[5m])", "legendFormat": "L1 Hits/s" },
-        { "expr": "rate(calensync_cache_l2_hits_total[5m])", "legendFormat": "L2 Hits/s" },
-        { "expr": "rate(calensync_cache_misses_total[5m])", "legendFormat": "Misses/s" }
+        {
+          "refId": "A",
+          "expr": "1000 * (sum(rate(http_server_requests_seconds_sum[1m])) / clamp_min(sum(rate(http_server_requests_seconds_count[1m])), 0.0001))",
+          "legendFormat": "Avg Latency"
+        },
+        {
+          "refId": "B",
+          "expr": "1000 * max(http_server_requests_seconds_max)",
+          "legendFormat": "Max Latency"
+        }
       ]
     },
     {
       "id": 3,
-      "title": "Delta Ingestion Skip Ratio",
-      "type": "gauge",
-      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 8 },
+      "title": "Caffeine L1 Cache — Hits vs Misses",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
       "targets": [
-        { "expr": "calensync_ingestion_delta_skip_ratio", "legendFormat": "Skip Ratio" }
+        { "refId": "A", "expr": "calensync_cache_l1_hits", "legendFormat": "L1 Hits (total)" },
+        { "refId": "B", "expr": "calensync_cache_l1_misses", "legendFormat": "L1 Misses (total)" }
       ]
     },
     {
       "id": 4,
-      "title": "MCP Tool Invocations / min",
-      "type": "stat",
-      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 8 },
+      "title": "Caffeine L1 Cache Hit Ratio (%)",
+      "type": "gauge",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 }, "overrides": [] },
       "targets": [
-        { "expr": "sum(increase(calensync_mcp_tool_calls_total[1m]))", "legendFormat": "Calls/min" }
+        {
+          "refId": "A",
+          "expr": "100 * calensync_cache_l1_hits / clamp_min(calensync_cache_l1_hits + calensync_cache_l1_misses, 1)",
+          "legendFormat": "Hit Ratio"
+        }
       ]
     },
     {
       "id": 5,
-      "title": "DLQ Events (Last 1h)",
+      "title": "Process CPU Usage (%)",
       "type": "stat",
-      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "percent" }, "overrides": [] },
       "targets": [
-        { "expr": "increase(calensync_ingestion_dlq_total[1h])", "legendFormat": "DLQ" }
+        { "refId": "A", "expr": "100 * process_cpu_usage", "legendFormat": "CPU" }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "JVM Heap Memory Used (MB)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+      "fieldConfig": { "defaults": { "unit": "decmbytes" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(jvm_memory_used_bytes{area=\"heap\"}) / 1024 / 1024",
+          "legendFormat": "Total Heap (MB)"
+        },
+        {
+          "refId": "B",
+          "expr": "jvm_memory_used_bytes{area=\"heap\",id=\"G1 Old Gen\"} / 1024 / 1024",
+          "legendFormat": "G1 Old Gen (MB)"
+        },
+        {
+          "refId": "C",
+          "expr": "jvm_memory_used_bytes{area=\"heap\",id=\"G1 Eden Space\"} / 1024 / 1024",
+          "legendFormat": "G1 Eden Space (MB)"
+        }
       ]
     }
   ]
