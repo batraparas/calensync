@@ -23,10 +23,11 @@
 - [x] **PR #4 (`feat/phase3-docs-observability-k8s`)** — Merged to `main` (`b105205`): ADRs (`docs/adr/001..003`), Grafana dashboard JSON, k6 load-test script, Kustomize manifests (`deploy/k8s/`), polished `README.md`.
 - [x] **PR #5 (`fix/ci-mvnw-executable`)** — Merged to `main` (`3b7c35e`): marked `mvnw` executable (`100755`); GitHub Actions CI green.
 - [x] **PR #6 (`feat/phase4-security-ratelimit-resilience`)** — Merged to `main` (`779c4f3`): `TenantRateLimiter`, `RateLimitFilter` (429 RFC 7807), `CorrelationIdFilter`, `ResilientSourceConnector`, Micrometer L1 cache gauges (25/25).
-- [x] **PR #7 (`feat/phase5-postgres-redis-live`)** — Live PostgreSQL 16 + Flyway (`V2__add_revision_metadata.sql`, `JdbcCalendarRevisionRepository`) + Redis 7 L2 (`RedisCalendarCacheAdapter`) under `docker` Spring profile, verified end-to-end against `docker compose up -d`.
+- [x] **PR #7 (`feat/phase5-postgres-redis-live`)** — Merged to `main` (`ef308fc`): live PostgreSQL 16 + Flyway (`V2`) + Redis 7 L2 under `docker` Spring profile.
+- [x] **PR #8 (`feat/phase6-real-data-security`)** — Live `NagerDateSourceConnector` (**204 countries, 2,638 real 2026 holiday entries** verified in PostgreSQL 16), `CountrySyncService`, `SecurityHeadersFilter` (OWASP headers), `AdminAuthFilter` (`X-Admin-Api-Key`), `AdminIngestionController`, `WebhookController` (constant-time HMAC-SHA256). Total: **28/28 tests passing**.
 
 ## Active Work
-- [/] Opening **PR #7**, verifying GitHub Actions CI green, and squash-merging.
+- [/] Opening **PR #8**, verifying GitHub Actions CI green, and squash-merging.
 
 ## Upcoming Optional Enhancements (when Docker is installed locally)
 - Wire live Spring Data JPA / PostgreSQL + Testcontainers against `V1__initial_schema.sql`.

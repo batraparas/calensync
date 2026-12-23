@@ -17,8 +17,15 @@ import io.calensync.infrastructure.cache.TieredCalendarCacheAdapter;
 import io.calensync.infrastructure.events.LoggingEventPublisherAdapter;
 import io.calensync.infrastructure.persistence.InMemoryCalendarRevisionRepository;
 import io.calensync.infrastructure.persistence.JdbcCalendarRevisionRepository;
+import io.calensync.ingestion.CountrySyncService;
+import io.calensync.ingestion.DeadLetterQueuePort;
+import io.calensync.ingestion.DeltaSyncService;
+import io.calensync.ingestion.InMemoryDeadLetterQueue;
+import io.calensync.ingestion.InMemoryIngestionLock;
+import io.calensync.ingestion.IngestionLockPort;
 import io.calensync.mcp.CalenSyncMcpTools;
 import io.calensync.mcp.PrincipalTenantSupplier;
+import io.calensync.readapi.AdminAuthFilter;
 import io.calensync.readapi.RateLimitFilter;
 import io.calensync.readapi.TenantHeaderResolver;
 import io.calensync.readapi.TenantRateLimiter;
@@ -134,6 +141,40 @@ public class CalenSyncWiringConfig {
             TenantHeaderResolver tenantResolver
     ) {
         return new RateLimitFilter(rateLimiter, tenantResolver);
+    }
+
+    @Bean
+    public AdminAuthFilter adminAuthFilter(
+            @Value("${calensync.security.admin-api-key:dev-admin-key-change-me}") String adminApiKey
+    ) {
+        return new AdminAuthFilter(adminApiKey);
+    }
+
+    @Bean
+    public IngestionLockPort ingestionLockPort() {
+        return new InMemoryIngestionLock();
+    }
+
+    @Bean
+    public DeadLetterQueuePort deadLetterQueuePort() {
+        return new InMemoryDeadLetterQueue();
+    }
+
+    @Bean
+    public DeltaSyncService deltaSyncService(
+            CalendarQueryService queryService,
+            IngestionLockPort lockPort,
+            DeadLetterQueuePort dlqPort
+    ) {
+        return new DeltaSyncService(queryService, lockPort, dlqPort);
+    }
+
+    @Bean
+    public CountrySyncService countrySyncService(
+            DeltaSyncService deltaSyncService,
+            @Value("${calensync.ingestion.nager-base-url:https://date.nager.at}") String nagerBaseUrl
+    ) {
+        return new CountrySyncService(deltaSyncService, nagerBaseUrl);
     }
 
     @Bean
