@@ -27,10 +27,11 @@
 - [x] **PR #8 (`feat/phase6-real-data-security`)** — Merged to `main` (`f231056`): 204 countries (2,638 real 2026 holidays), OWASP headers, `X-Admin-Api-Key`, HMAC-SHA256 webhooks (28/28).
 - [x] **PR #9 (`docs/update-readme-final`)** — Merged to `main` (`903d53a`): updated `README.md` with CI badge, API reference, config & live stats.
 - [x] **PR #10 (`feat/phase7-multiyear-autosync`)** — Merged to `main` (`f4a2e63`): configurable rolling multi-year horizon (`CALENSYNC_YEARS_AHEAD`, default `5`), `AnnualCalendarSyncScheduler`, `/range` admin endpoints (29/29).
-- [x] **PR #11 (`feat/phase8-optional-ui`)** — Separate, optional, zero-build `calensync-ui/` (JSON/CSV-Excel/Markdown/PDF-Print/cURL export + all API/Admin/Webhook screens), `CorsConfig`, and optional `docker compose --profile ui` Nginx service.
+- [x] **PR #11 (`feat/phase8-optional-ui`)** — Merged to `main` (`b6c9124`): standalone `calensync-ui/`, `CorsConfig`, optional `docker compose --profile ui`.
+- [x] **PR #12 (`feat/phase9-hotpath-cache-observability`)** — In-memory `activeRevisionCache` (zero DB queries on hot cache hits), `RateLimitFilter` delimiter-injection 400 guard, `micrometer-registry-prometheus` (`/actuator/prometheus`), optional `docker compose --profile observability` (Prometheus `:9090` + Grafana `:3001` auto-provisioned), `BreakproofEdgeCaseTest` (5/5). Total: **34/34 tests passing**.
 
 ## Active Work
-- [/] Running `mvn -B verify`, opening **PR #11**, verifying GitHub Actions CI green, and squash-merging.
+- [/] Opening **PR #12**, verifying GitHub Actions CI green, and squash-merging.
 
 ## Upcoming Optional Enhancements (when Docker is installed locally)
 - Wire live Spring Data JPA / PostgreSQL + Testcontainers against `V1__initial_schema.sql`.

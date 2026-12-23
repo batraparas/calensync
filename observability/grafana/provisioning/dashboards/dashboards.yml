@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: CalenSync Dashboards
+    folder: CalenSync
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

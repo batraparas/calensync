@@ -38,7 +38,18 @@ public class RateLimitFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain
     ) throws ServletException, IOException {
-        TenantId tenant = tenantResolver.resolve(request);
+        TenantId tenant;
+        try {
+            tenant = tenantResolver.resolve(request);
+        } catch (IllegalArgumentException ex) {
+            response.setStatus(HttpStatus.BAD_REQUEST.value());
+            response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+            response.getWriter().write("""
+                    {"type":"https://calensync.io/problems/invalid-tenant","title":"Invalid Tenant Header","status":400,"detail":"%s"}"""
+                    .formatted(ex.getMessage().replace("\"", "\\\"")));
+            return;
+        }
         if (!rateLimiter.tryConsume(tenant)) {
             long retryAfter = rateLimiter.retryAfterSeconds();
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
