@@ -26,7 +26,12 @@ public class InMemoryCalendarRevisionRepository implements CalendarRevisionRepos
     @Override
     public CalendarRevision save(CalendarRevision revision) {
         SeriesKey key = new SeriesKey(revision.tenantId(), revision.datasetKey());
-        store.computeIfAbsent(key, k -> new CopyOnWriteArrayList<>()).add(revision);
+        store.compute(key, (k, list) -> {
+            CopyOnWriteArrayList<CalendarRevision> next = list != null ? list : new CopyOnWriteArrayList<>();
+            next.removeIf(existing -> existing.versionHash().equals(revision.versionHash()));
+            next.add(revision);
+            return next;
+        });
         return revision;
     }
 

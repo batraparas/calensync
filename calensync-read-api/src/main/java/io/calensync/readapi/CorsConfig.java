@@ -17,7 +17,10 @@ public class CorsConfig implements WebMvcConfigurer {
     public CorsConfig(
             @Value("${calensync.cors.allowed-origins:http://localhost:3000,http://localhost:5173,http://127.0.0.1:5500}") String allowedOriginsCsv
     ) {
-        this.allowedOrigins = allowedOriginsCsv.split(",");
+        this.allowedOrigins = java.util.Arrays.stream(allowedOriginsCsv.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toArray(String[]::new);
     }
 
     @Override
@@ -27,9 +30,5 @@ public class CorsConfig implements WebMvcConfigurer {
                 .allowedMethods("GET", "POST", "OPTIONS")
                 .allowedHeaders("Content-Type", "X-Tenant-Id", "X-Admin-Api-Key", "X-CalenSync-Signature", "If-None-Match", "X-Correlation-Id")
                 .exposedHeaders("ETag", "X-Correlation-Id", "Retry-After");
-
-        registry.addMapping("/actuator/health")
-                .allowedOrigins(allowedOrigins)
-                .allowedMethods("GET");
     }
 }

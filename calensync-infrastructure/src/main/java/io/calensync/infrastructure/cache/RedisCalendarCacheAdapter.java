@@ -6,6 +6,8 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.calensync.domain.model.BusinessDayWindow;
 import io.calensync.domain.model.VersionedCacheKey;
 import io.calensync.domain.port.CalendarCachePort;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.time.Duration;
@@ -16,6 +18,8 @@ import java.util.Optional;
  * Distributed L2 cache backed by Redis using immutable versioned keys and JSON serialization.
  */
 public class RedisCalendarCacheAdapter implements CalendarCachePort {
+
+    private static final Logger log = LoggerFactory.getLogger(RedisCalendarCacheAdapter.class);
 
     private final StringRedisTemplate redis;
     private final Duration ttl;
@@ -29,14 +33,18 @@ public class RedisCalendarCacheAdapter implements CalendarCachePort {
 
     @Override
     public Optional<BusinessDayWindow> get(VersionedCacheKey key) {
-        String raw = redis.opsForValue().get(key.asString());
-        if (raw == null || raw.isBlank()) {
-            return Optional.empty();
-        }
         try {
+            String raw = redis.opsForValue().get(key.asString());
+            if (raw == null || raw.isBlank()) {
+                return Optional.empty();
+            }
             return Optional.of(mapper.readValue(raw, BusinessDayWindow.class));
         } catch (JsonProcessingException ex) {
-            throw new IllegalStateException("Failed to deserialize cached value for key=" + key, ex);
+            log.warn("redis_cache_corrupt key={} error={}", key, ex.getMessage());
+            return Optional.empty();
+        } catch (RuntimeException ex) {
+            log.warn("redis_cache_get_failed key={} error={}", key, ex.getMessage());
+            return Optional.empty();
         }
     }
 
@@ -45,8 +53,8 @@ public class RedisCalendarCacheAdapter implements CalendarCachePort {
         try {
             String json = mapper.writeValueAsString(value);
             redis.opsForValue().set(key.asString(), json, ttl);
-        } catch (JsonProcessingException ex) {
-            throw new IllegalStateException("Failed to serialize value for key=" + key, ex);
+        } catch (JsonProcessingException | RuntimeException ex) {
+            log.warn("redis_cache_put_failed key={} error={}", key, ex.getMessage());
         }
     }
 }

@@ -221,4 +221,23 @@ class CalendarEngineTest {
                 engine.materializeWindow(rev, LocalDate.of(2026, 12, 26), LocalDate.of(2026, 12, 24))
         );
     }
+
+    @Test
+    void earliestValueDateComparesCrossTimezoneHalfDayCutOffsByInstant() {
+        // Dec 24 is a HALF_DAY in India closing at 14:00 IST (= 08:30 UTC).
+        // Corridor cut-off is 15:00 CET (= 14:00 UTC).
+        // Submitting at 10:00 UTC (= 11:00 CET, 15:30 IST) MUST roll because India is already closed.
+        LocalDate dec24 = LocalDate.of(2026, 12, 24);
+        CalendarRevision eur = target2Revision("v1", Map.of());
+        CalendarRevision inr = rbiInrRevision("v1", Map.of(
+                dec24, HolidayEntry.halfDay(dec24, "India Half Day", LocalTime.of(14, 0))
+        ));
+        CorridorDefinition corridor = new CorridorDefinition(
+                "EUR-INR", eur.datasetKey(), inr.datasetKey(), 0, CutOffRule.of(CET, LocalTime.of(15, 0))
+        );
+
+        ValueDateResult result = engine.earliestValueDate(eur, inr, corridor, Instant.parse("2026-12-24T10:00:00Z"));
+        assertTrue(result.rolledDueToCutOff());
+        assertEquals(LocalDate.of(2026, 12, 25), result.valueDate());
+    }
 }

@@ -113,11 +113,10 @@ public final class CalendarEngine {
             candidate = advanceToNextOpenDay(source, target, candidate.plusDays(1), skipReasons);
             nonBusinessDaysSkipped = skipReasons.size();
         } else {
-            LocalTime effective = corridorCutOffForDay(source, target, corridor, candidate);
-            Instant cutOffInstant = candidate.atTime(effective).atZone(corridorZone).toInstant();
+            Instant cutOffInstant = corridorCutOffInstantForDay(source, target, corridor, candidate);
             if (submittedAt.isAfter(cutOffInstant)) {
                 rolledDueToCutOff = true;
-                skipReasons.add(candidate + ": rolled past corridor cut-off " + effective + " " + corridorZone);
+                skipReasons.add(candidate + ": rolled past corridor cut-off " + cutOffInstant.atZone(corridorZone).toLocalTime() + " " + corridorZone);
                 candidate = advanceToNextOpenDay(source, target, candidate.plusDays(1), skipReasons);
                 nonBusinessDaysSkipped = skipReasons.size() - 1;
             }
@@ -125,7 +124,11 @@ public final class CalendarEngine {
 
         // Step 2: Apply T+N settlement days where each day must be open in both calendars.
         int remaining = corridor.settlementDays();
+        int guard = 0;
         while (remaining > 0) {
+            if (++guard > MAX_ROLL_DAYS * 30) {
+                throw new IllegalStateException("No sufficient mutual business days found from " + candidate);
+            }
             candidate = candidate.plusDays(1);
             if (isCorridorOpen(source, target, candidate)) {
                 remaining--;
@@ -216,7 +219,7 @@ public final class CalendarEngine {
         return isBusinessDay(source, date) && isBusinessDay(target, date);
     }
 
-    private LocalTime corridorCutOffForDay(
+    private Instant corridorCutOffInstantForDay(
             CalendarRevision source,
             CalendarRevision target,
             CorridorDefinition corridor,
@@ -225,20 +228,29 @@ public final class CalendarEngine {
         DayType sourceType = evaluateDay(source, date);
         DayType targetType = evaluateDay(target, date);
 
-        LocalTime candidate = corridor.corridorCutOff().standardCutOff();
+        Instant earliest = date.atTime(corridor.corridorCutOff().standardCutOff())
+                .atZone(corridor.corridorCutOff().zoneId())
+                .toInstant();
+
         if (sourceType == DayType.HALF_DAY) {
             LocalTime sCut = source.cutOffRule().cutOffFor(sourceType, source.specialDays().get(date));
-            if (sCut != null && sCut.isBefore(candidate)) {
-                candidate = sCut;
+            if (sCut != null) {
+                Instant sInstant = date.atTime(sCut).atZone(source.cutOffRule().zoneId()).toInstant();
+                if (sInstant.isBefore(earliest)) {
+                    earliest = sInstant;
+                }
             }
         }
         if (targetType == DayType.HALF_DAY) {
             LocalTime tCut = target.cutOffRule().cutOffFor(targetType, target.specialDays().get(date));
-            if (tCut != null && tCut.isBefore(candidate)) {
-                candidate = tCut;
+            if (tCut != null) {
+                Instant tInstant = date.atTime(tCut).atZone(target.cutOffRule().zoneId()).toInstant();
+                if (tInstant.isBefore(earliest)) {
+                    earliest = tInstant;
+                }
             }
         }
-        return candidate;
+        return earliest;
     }
 
     private LocalDate advanceToNextOpenDay(

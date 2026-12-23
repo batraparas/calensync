@@ -17,10 +17,14 @@ function headers(includeAdmin = false) {
 }
 
 function toCurl(method, url, hdrs, body) {
+  const sq = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;
   const parts = [`curl -X ${method}`];
-  Object.entries(hdrs || {}).forEach(([k, v]) => parts.push(`-H "${k}: ${v}"`));
-  if (body !== undefined) parts.push(`-d '${body.replace(/'/g, "'\\''")}'`);
-  parts.push(`"${url}"`);
+  Object.entries(hdrs || {}).forEach(([k, v]) => {
+    const safeVal = k.toLowerCase() === 'x-admin-api-key' ? '$CALENSYNC_ADMIN_API_KEY' : v;
+    parts.push(`-H ${sq(`${k}: ${safeVal}`)}`);
+  });
+  if (body !== undefined) parts.push(`-d ${sq(body)}`);
+  parts.push(sq(url));
   return parts.join(' ');
 }
 
@@ -83,7 +87,8 @@ function downloadFile(filename, content, mime) {
 function toCsv(rows) {
   const keys = [...new Set(rows.flatMap((r) => Object.keys(r || {})))];
   const esc = (v) => {
-    const s = v === null || v === undefined ? '' : (typeof v === 'object' ? JSON.stringify(v) : String(v));
+    let s = v === null || v === undefined ? '' : (typeof v === 'object' ? JSON.stringify(v) : String(v));
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // Neutralize Excel formula injection
     return `"${s.replace(/"/g, '""')}"`;
   };
   return [keys.map(esc).join(','), ...rows.map((r) => keys.map((k) => esc(r[k])).join(','))].join('\r\n');

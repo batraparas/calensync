@@ -5,6 +5,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -14,9 +15,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Enforces per-tenant token-bucket rate limiting on /api/v1/** endpoints.
+ * Enforces per-tenant token-bucket rate limiting on /api/v1/** and /mcp/** endpoints.
  * Responds with HTTP 429 Too Many Requests using RFC 7807 ProblemDetail JSON.
  */
+@Order(3)
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private final TenantRateLimiter rateLimiter;
@@ -29,7 +31,14 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/api/v1/");
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
+            return true;
+        }
+        String uri = request.getRequestURI();
+        if (uri.contains(";") || uri.contains("//") || uri.contains("..")) {
+            return false; // Always filter suspicious URIs
+        }
+        return !uri.startsWith("/api/v1/") && !uri.startsWith("/mcp/");
     }
 
     @Override
@@ -38,6 +47,15 @@ public class RateLimitFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain
     ) throws ServletException, IOException {
+        String uri = request.getRequestURI();
+        if (uri.contains(";") || uri.contains("//") || uri.contains("..")) {
+            response.setStatus(HttpStatus.BAD_REQUEST.value());
+            response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+            response.getWriter().write("""
+                    {"type":"https://calensync.io/problems/invalid-path","title":"Invalid Request Path","status":400,"detail":"Path matrix parameters and traversal sequences are not allowed."}""");
+            return;
+        }
         TenantId tenant;
         try {
             tenant = tenantResolver.resolve(request);
